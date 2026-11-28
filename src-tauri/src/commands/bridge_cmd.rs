@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
 use arboard::Clipboard;
-use tauri::{State, Window};
+use tauri::{State, Emitter, Window};
 
 use crate::bridge;
+use crate::bridge::export::Exporter;
 use crate::db::{repo, Db};
 use crate::db::error::{AppError, AppResult};
 use crate::db::repo::page_repo::Block;

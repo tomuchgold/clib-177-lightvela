@@ -1,4 +1,4 @@
-use tauri::{State, Window};
+use tauri::{State, Emitter, Window};
 
 use crate::db::Db;
 use crate::db::error::AppResult;

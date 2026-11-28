@@ -1,0 +1,79 @@
+use std::path::PathBuf;
+
+use clipcraft_lib::bridge::export::html::export_html;
+use clipcraft_lib::bridge::export::Exporter;
+use clipcraft_lib::compose;
+use clipcraft_lib::db::Db;
+
+#[tokio::test]
+async fn full_flow_snapshot_and_export() {
+    let dir = PathBuf::from("/tmp/clipcraft-test-db");
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = Db::open(&dir).await.expect("db open");
+
+    // compose：建页面
+    let page = compose::create_page(&db.pool, "测试页面").await.expect("create page");
+    let pages = compose::list_pages(&db.pool).await.expect("list pages");
+    assert_eq!(pages.len(), 1);
+    assert_eq!(pages[0].title, "测试页面");
+
+    // bridge：从捕获流水插入文本块（模拟一条捕获记录）
+    let item = clipcraft_lib::db::repo::clipboard_item_repo::ClipboardItem {
+        id: "it1".into(),
+        kind: "text".into(),
+        text_content: Some("hello <clipcraft>\n第二行".into()),
+        image_path: None,
+        image_hash: None,
+        source_app: None,
+        char_count: Some(20),
+        content_hash: "text:abc".into(),
+        created_at: Db::now(),
+    };
+    clipcraft_lib::db::repo::clipboard_item_repo::insert(&db.pool, &item)
+        .await
+        .expect("insert item");
+    let block = clipcraft_lib::bridge::insert_clipboard_item_to_page(&db, "it1", &page.id)
+        .await
+        .expect("insert to page");
+    assert_eq!(block.kind, "text");
+    assert_eq!(block.content.as_deref(), Some("hello <clipcraft>\n第二行"));
+
+    // 溯源记录
+    let (n,): (i64,) = sqlx::query_as("SELECT COUNT(1) FROM block_sources WHERE block_id = ?")
+        .bind(&block.id)
+        .fetch_one(&db.pool)
+        .await
+        .expect("count sources");
+    assert_eq!(n, 1);
+
+    // 分隔线 + 拖拽排序
+    compose::insert_delimiter(&db.pool, &page.id, None).await.expect("delimiter");
+    compose::reorder_blocks(&db.pool, &page.id, &[block.id.clone().to_string()]).await.expect("reorder");
+
+    // 块内编辑
+    compose::update_block_text(&db.pool, &block.id, "编辑后的文本").await.expect("edit");
+
+    // HTML 导出
+    let out = dir.join("out.html");
+    export_html(&db, &page.id, &out).await.expect("export html");
+    let html = std::fs::read_to_string(&out).expect("read html");
+    assert!(html.contains("编辑后的文本"));
+    assert!(html.contains("<hr/>"), "缺少分隔线");
+
+    // PDF stub 应明确报错而不是 panic
+    let err = clipcraft_lib::bridge::export::pdf::PdfExporter
+        .export(&db, &page.id, &dir.join("out.pdf"))
+        .await;
+    assert!(err.is_err());
+
+    // 素材软删不影响页面
+    clipcraft_lib::db::repo::library_repo::soft_delete(&db.pool, "whatever").await.ok();
+    let blocks = compose::list_blocks(&db.pool, &page.id).await.expect("blocks");
+    assert_eq!(blocks.len(), 2); // text + delimiter
+
+    // 去重：同 hash 内容不重复入库
+    let dup = clipcraft_lib::db::repo::clipboard_item_repo::exists_by_hash(&db.pool, "text:abc")
+        .await
+        .expect("exists");
+    assert!(dup);
+}

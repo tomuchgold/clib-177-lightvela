@@ -1,7 +1,7 @@
 use tauri::State;
 
 use crate::compose;
-use crate::db::{repo, Db};
+use crate::db::Db;
 use crate::db::error::AppResult;
 use crate::db::repo::page_repo::{Block, Page};
 

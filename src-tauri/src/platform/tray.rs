@@ -23,7 +23,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         });
 
-    if let Ok(icon) = app.default_window_icon() {
+    if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
     builder.build(app)?;

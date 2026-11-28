@@ -1,7 +1,8 @@
 use serde::Serialize;
 use sqlx::SqlitePool;
 
-use super::{AppError, DbResultAlias as Result};
+use crate::db::{Db, AppError};
+use crate::db::error::AppResult as Result;
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]

@@ -1,8 +1,6 @@
 use std::sync::mpsc;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri_plugin_autostart::MacosLauncher;
-use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 use crate::db::Db;
 
@@ -47,7 +45,4 @@ pub fn run() {
         .invoke_handler(crate::commands::handlers())
         .run(tauri::generate_context!())
         .expect("error while running ClipCraft");
-
-    // dialog/fs 插件已注册；DialogExt 由命令层间接使用
-    let _ = std::marker::PhantomData::<fn() -> tauri_plugin_dialog::DialogExt<'static>>;
 }

@@ -28,7 +28,7 @@ impl Db {
             .connect(&url)
             .await?;
         sqlx::query("PRAGMA foreign_keys = ON").execute(&pool).await?;
-        sqlx::migrate!("../../migrations").run(&pool).await?;
+        sqlx::migrate!("../migrations").run(&pool).await?;
 
         Ok(Self {
             pool,

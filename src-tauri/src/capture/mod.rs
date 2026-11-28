@@ -22,7 +22,7 @@ pub fn read_clipboard() -> Result<ClipContent, crate::db::error::AppError> {
             rgba.extend_from_slice(&[px[0], px[1], px[2], px[3]]);
         }
         let dyn_img =
-            image::RgbaImage::from_raw(img.width, img.height, rgba)
+            image::RgbaImage::from_raw(img.width as u32, img.height as u32, rgba)
                 .ok_or_else(|| crate::db::error::AppError::Clipboard("bad image data".into()))?;
         return Ok(ClipContent::Image {
             png: encode_png(&dyn_img)?,
