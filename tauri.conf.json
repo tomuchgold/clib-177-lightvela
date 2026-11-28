@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ClipCraft",
+  "identifier": "com.clipcraft.app",
+  "version": "0.1.0",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "security": {
+      "assetProtocol": { "enable": true, "scope": ["$APPDATA/**"] }
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "ClipCraft",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 780,
+        "minHeight": 560,
+        "center": true,
+        "visible": true
+      },
+      {
+        "label": "quick-panel",
+        "title": "ClipCraft Capture",
+        "width": 420,
+        "height": 520,
+        "visible": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "decorations": false
+      }
+    ],
+    "trayIcon": {
+      "id": "main-tray",
+      "iconPath": "icons/icon.png",
+      "tooltip": "ClipCraft"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "appimage", "nsis", "dmg"],
+    "icon": ["icons/icon.png"]
+  }
+}

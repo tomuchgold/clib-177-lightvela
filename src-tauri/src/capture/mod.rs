@@ -1,0 +1,58 @@
+pub mod filter;
+pub mod poller;
+
+use arboard::Clipboard;
+use std::sync::mpsc;
+
+/// 从系统剪贴板读取当前内容（阻塞调用，勿在 async 上下文直接用）
+pub fn read_clipboard() -> Result<ClipContent, crate::db::error::AppError> {
+    let mut clip =
+        Clipboard::new().map_err(|e| crate::db::error::AppError::Clipboard(e.to_string()))?;
+    if let Ok(text) = clip.get_text() {
+        if !text.trim().is_empty() {
+            return Ok(ClipContent::Text(text));
+        }
+    }
+    if let Ok(img) = clip.get_image() {
+        let w = img.width as i64;
+        let h = img.height as i64;
+        // ARGB8 -> RGBA8 PNG
+        let mut rgba = Vec::with_capacity(img.bytes.len());
+        for px in img.bytes.chunks(4) {
+            rgba.extend_from_slice(&[px[0], px[1], px[2], px[3]]);
+        }
+        let dyn_img =
+            image::RgbaImage::from_raw(img.width, img.height, rgba)
+                .ok_or_else(|| crate::db::error::AppError::Clipboard("bad image data".into()))?;
+        return Ok(ClipContent::Image {
+            png: encode_png(&dyn_img)?,
+            width: w,
+            height: h,
+        });
+    }
+    Err(crate::db::error::AppError::Clipboard("empty".into()))
+}
+
+pub fn encode_png(img: &image::RgbaImage) -> Result<Vec<u8>, crate::db::error::AppError> {
+    let mut buf = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut buf, image::ImageFormat::Png)?;
+    Ok(buf.into_inner())
+}
+
+#[derive(Debug, Clone)]
+pub enum ClipContent {
+    Text(String),
+    Image {
+        png: Vec<u8>,
+        width: i64,
+        height: i64,
+    },
+}
+
+/// capture 对外只暴露这一个接口：把新内容交给本模块处理
+pub fn start_capture_thread(
+    db: crate::db::Db,
+    tx: mpsc::Sender<String>,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || poller::run(db, tx))
+}

@@ -1,0 +1,36 @@
+pub mod bridge_cmd;
+pub mod capture_cmd;
+pub mod compose_cmd;
+pub mod library_cmd;
+pub mod settings_cmd;
+
+use tauri::generate_handler;
+
+pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
+    generate_handler![
+        capture_cmd::get_clipboard_items,
+        capture_cmd::clear_clipboard_item,
+        library_cmd::list_library,
+        library_cmd::save_current_clipboard_to_library,
+        library_cmd::save_clipboard_item_to_library,
+        library_cmd::toggle_library_pin,
+        library_cmd::rename_library_item,
+        library_cmd::delete_library_item,
+        compose_cmd::list_pages,
+        compose_cmd::create_page,
+        compose_cmd::rename_page,
+        compose_cmd::delete_page,
+        compose_cmd::list_blocks,
+        compose_cmd::insert_delimiter,
+        compose_cmd::update_block_text,
+        compose_cmd::delete_block,
+        compose_cmd::reorder_blocks,
+        bridge_cmd::insert_item_to_page,
+        bridge_cmd::copy_page_to_clipboard,
+        bridge_cmd::resolve_asset_path,
+        bridge_cmd::export_page_html,
+        bridge_cmd::export_page_pdf,
+        settings_cmd::get_setting,
+        settings_cmd::set_setting
+    ]
+}

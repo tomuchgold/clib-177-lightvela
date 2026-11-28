@@ -1,0 +1,20 @@
+{
+  "identifier": "main-capability",
+  "description": "ClipCraft main + quick-panel windows",
+  "windows": ["main", "quick-panel"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "core:window:allow-close",
+    "core:window:allow-center",
+    "dialog:default",
+    "fs:default",
+    "fs:allow-appdata-read-recursive",
+    "fs:allow-appdata-write-recursive",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
+    "autostart:default"
+  ]
+}

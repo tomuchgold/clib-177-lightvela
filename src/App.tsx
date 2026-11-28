@@ -1,0 +1,83 @@
+import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import LibraryPanel from "@/features/library/LibraryPanel";
+import ComposeView from "@/features/compose/ComposeView";
+import ExportBar from "@/features/export/ExportBar";
+import CaptureFeed from "@/features/capture/CaptureFeed";
+import type { Page } from "@/shared/types";
+import { createPage, listPages } from "@/shared/api";
+
+type Tab = "compose" | "library";
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>("compose");
+  const [pages, setPages] = useState<Page[]>([]);
+  const [activePageId, setActivePageId] = useState<string | null>(null);
+
+  const refreshPages = async () => {
+    const list = await listPages();
+    setPages(list);
+    setActivePageId((cur) =>
+      cur && list.some((p) => p.id === cur)
+        ? cur
+        : (list[0]?.id ?? null),
+    );
+  };
+
+  useEffect(() => {
+    refreshPages().catch(console.error);
+    const un = listen<string>("clip-captured", () => {
+      // 捕获到新内容时通知 library 面板刷新（经事件总线，简单起见直接刷新列表）
+      window.dispatchEvent(new CustomEvent("clipcraft:refresh-library"));
+    });
+    return () => { un.then((f) => f()); };
+  }, []);
+
+  const handleNewPage = async () => {
+    const p = await createPage(`页面 ${pages.length + 1}`);
+    await refreshPages();
+    setActivePageId(p.id);
+  };
+
+  const activePage = pages.find((p) => p.id === activePageId) ?? null;
+
+  return (
+    <div className="flex h-screen flex-col bg-neutral-950 text-neutral-100">
+      <header className="flex items-center gap-3 border-b border-neutral-800 px-4 py-2">
+        <h1 className="text-sm font-bold tracking-wide text-emerald-400">ClipCraft</h1>
+        <nav className="flex gap-1">
+          {(["compose", "library"] as Tab[]).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`rounded px-3 py-1 text-xs ${tab === t ? "bg-emerald-600 text-white" : "text-neutral-400 hover:bg-neutral-800"}`}
+            >
+              {t === "compose" ? "文档" : "素材库"}
+            </button>
+          ))}
+        </nav>
+        <div className="flex-1" />
+        {tab === "compose" && (
+          <ExportBar pageId={activePageId} />
+        )}
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        {tab === "compose" ? (
+          <ComposeView
+            pages={pages}
+            activePageId={activePageId}
+            onSelectPage={setActivePageId}
+            onNewPage={handleNewPage}
+            onPagesChanged={refreshPages}
+          />
+        ) : (
+          <LibraryPanel activePageId={activePageId} onGotoCompose={() => setTab("compose")} />
+        )}
+        <aside className="hidden w-64 shrink-0 border-l border-neutral-800 xl:block">
+          <CaptureFeed />
+        </aside>
+      </div>
+    </div>
+  );
+}

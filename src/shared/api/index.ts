@@ -1,0 +1,66 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { Block, ClipboardItem, LibraryItem, Page } from "@/shared/types";
+
+// capture
+export const getClipboardItems = (limit = 100) =>
+  invoke<ClipboardItem[]>("get_clipboard_items", { limit });
+export const clearClipboardItem = (id: string) =>
+  invoke<void>("clear_clipboard_item", { id });
+
+// library
+export const listLibrary = (query = "") =>
+  invoke<LibraryItem[]>("list_library", { query });
+export const saveCurrentClipboardToLibrary = () =>
+  invoke<LibraryItem>("save_current_clipboard_to_library");
+export const saveClipboardItemToLibrary = (itemId: string, title?: string) =>
+  invoke<LibraryItem>("save_clipboard_item_to_library", { itemId, title });
+export const toggleLibraryPin = (id: string) =>
+  invoke<boolean>("toggle_library_pin", { id });
+export const renameLibraryItem = (id: string, title: string) =>
+  invoke<void>("rename_library_item", { id, title });
+export const deleteLibraryItem = (id: string) =>
+  invoke<void>("delete_library_item", { id });
+
+// compose
+export const listPages = () => invoke<Page[]>("list_pages");
+export const createPage = (title?: string) =>
+  invoke<Page>("create_page", { title });
+export const renamePage = (id: string, title: string) =>
+  invoke<void>("rename_page", { id, title });
+export const deletePage = (id: string) => invoke<void>("delete_page", { id });
+export const listBlocks = (pageId: string) =>
+  invoke<Block[]>("list_blocks", { pageId });
+export const insertDelimiter = (pageId: string, position?: number) =>
+  invoke<Block>("insert_delimiter", { pageId, position });
+export const updateBlockText = (blockId: string, content: string) =>
+  invoke<void>("update_block_text", { blockId, content });
+export const deleteBlock = (blockId: string) =>
+  invoke<void>("delete_block", { blockId });
+export const reorderBlocks = (pageId: string, blockIds: string[]) =>
+  invoke<void>("reorder_blocks", { pageId, blockIds });
+
+// bridge
+export const insertItemToPage = (args: {
+  libraryItemId?: string;
+  clipboardItemId?: string;
+  pageId: string;
+}) =>
+  invoke<Block>("insert_item_to_page", {
+    libraryItemId: args.libraryItemId ?? null,
+    clipboardItemId: args.clipboardItemId ?? null,
+    pageId: args.pageId,
+  });
+export const resolveAssetPath = (relPath: string) =>
+  invoke<string>("resolve_asset_path", { relPath });
+export const copyPageToClipboard = (pageId: string) =>
+  invoke<string>("copy_page_to_clipboard", { pageId });
+export const exportPageHtml = (pageId: string, outPath: string) =>
+  invoke<string>("export_page_html", { pageId, outPath });
+export const exportPagePdf = (pageId: string, outPath: string) =>
+  invoke<string>("export_page_pdf", { pageId, outPath });
+
+// settings
+export const getSetting = (key: string) =>
+  invoke<string | null>("get_setting", { key });
+export const setSetting = (key: string, value: string) =>
+  invoke<void>("set_setting", { key, value });

@@ -1,0 +1,107 @@
+use std::path::PathBuf;
+use std::sync::mpsc::Sender;
+use std::time::Duration;
+
+use sqlx::sqlite::SqlitePool;
+
+use crate::db::{repo, Db};
+
+use super::{filter, ClipContent};
+
+const POLL_INTERVAL: Duration = Duration::from_millis(800);
+
+/// 轮询系统剪贴板。capture 不知道 pages/library 的存在，只写 clipboard_items。
+pub fn run(db: Db, notify_tx: Sender<String>) {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("capture runtime");
+    let pool = db.pool.clone();
+    let data_dir = db.data_dir.clone();
+
+    let mut last_hash: Option<String> = None;
+    rt.block_on(async {
+        if let Ok(items) = repo::clipboard_item_repo::list_recent(&pool, 1).await {
+            last_hash = items.first().map(|i| i.content_hash.clone());
+        }
+    });
+
+    loop {
+        std::thread::sleep(POLL_INTERVAL);
+        let content = match super::read_clipboard() {
+            Ok(c) => c,
+            Err(_) => continue, // 空剪贴板或无权限，静默重试
+        };
+
+        let result = rt.block_on(handle_content(&pool, &data_dir, content, &last_hash));
+        match result {
+            Ok(Some((hash, kind))) => {
+                last_hash = Some(hash);
+                let _ = notify_tx.send(kind);
+            }
+            Ok(None) => {} // 重复或被过滤
+            Err(e) => log::warn!("capture failed: {e}"),
+        }
+    }
+}
+
+async fn handle_content(
+    pool: &SqlitePool,
+    data_dir: &PathBuf,
+    content: ClipContent,
+    last_hash: &Option<String>,
+) -> Result<Option<(String, String)>, crate::db::error::AppError> {
+    match content {
+        ClipContent::Text(text) => {
+            if !filter::accept_text(&text) {
+                return Ok(None);
+            }
+            let hash = Db::content_hash_text(&text);
+            if Some(&hash) == last_hash.as_ref()
+                || repo::clipboard_item_repo::exists_by_hash(pool, &hash).await?
+            {
+                return Ok(None);
+            }
+            let item = repo::clipboard_item_repo::ClipboardItem {
+                id: Db::new_id(),
+                kind: "text".into(),
+                text_content: Some(text.clone()),
+                image_path: None,
+                image_hash: None,
+                source_app: None,
+                char_count: Some(text.chars().count() as i64),
+                content_hash: hash.clone(),
+                created_at: Db::now(),
+            };
+            repo::clipboard_item_repo::insert(pool, &item).await?;
+            Ok(Some((hash, "text".to_string())))
+        }
+        ClipContent::Image { png, width, height } => {
+            if !filter::accept_image(png.len()) {
+                return Ok(None);
+            }
+            let hash = Db::content_hash_image(&png);
+            if Some(&hash) == last_hash.as_ref()
+                || repo::clipboard_item_repo::exists_by_hash(pool, &hash).await?
+            {
+                return Ok(None);
+            }
+            let rel = format!("images/{}.png", Db::new_id());
+            std::fs::write(data_dir.join(&rel), &png)?;
+            let item = repo::clipboard_item_repo::ClipboardItem {
+                id: Db::new_id(),
+                kind: "image".into(),
+                text_content: None,
+                image_path: Some(rel.clone()),
+                image_hash: Some(hash.clone()),
+                source_app: None,
+                char_count: None,
+                content_hash: hash.clone(),
+                created_at: Db::now(),
+            };
+            repo::clipboard_item_repo::insert(pool, &item).await?;
+            let _ = (width, height);
+            Ok(Some((hash, "image".to_string())))
+        }
+    }
+}
