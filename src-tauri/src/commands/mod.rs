@@ -26,6 +26,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         compose_cmd::insert_text_block,
         compose_cmd::update_block_text,
         compose_cmd::delete_block,
+        compose_cmd::update_block_transform,
         compose_cmd::reorder_blocks,
         bridge_cmd::insert_item_to_page,
         bridge_cmd::copy_page_to_clipboard,

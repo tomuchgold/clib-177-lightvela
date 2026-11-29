@@ -22,6 +22,24 @@ impl Db {
         std::fs::create_dir_all(&blocks)?;
 
         let db_path = data_dir.join("clipcraft.db");
+        // 启动时滚动备份：backups/clipcraft-YYYYMMDD.db，保留最近 3 份
+        if db_path.exists() {
+            let backups = data_dir.join("backups");
+            let _ = std::fs::create_dir_all(&backups);
+            let today = chrono::Utc::now().format("%Y%m%d").to_string();
+            let target = backups.join(format!("clipcraft-{today}.db"));
+            if !target.exists() {
+                let _ = std::fs::copy(&db_path, &target);
+                // 只保留最近 3 份
+                let mut old: Vec<_> = std::fs::read_dir(&backups)
+                    .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).collect())
+                    .unwrap_or_default();
+                old.sort();
+                while old.len() > 3 {
+                    let _ = std::fs::remove_file(old.remove(0));
+                }
+            }
+        }
         let url = format!("sqlite://{}?mode=rwc", db_path.display());
         let pool = SqlitePoolOptions::new()
             .max_connections(5)

@@ -60,11 +60,11 @@ async fn full_flow_snapshot_and_export() {
     assert!(html.contains("编辑后的文本"));
     assert!(html.contains("<hr/>"), "缺少分隔线");
 
-    // PDF stub 应明确报错而不是 panic
-    let err = clipcraft_lib::bridge::export::pdf::PdfExporter
-        .export(&db, &page.id, &dir.join("out.pdf"))
-        .await;
-    assert!(err.is_err());
+    // PDF 不再是 stub：open_print_view 需要 AppHandle，纯 db 层测 markdown 渲染
+    let md = clipcraft_lib::bridge::export::html::render_markdown_lite("# 标题\n**粗体** `代码`");
+    assert!(md.contains("<h2>标题</h2>"));
+    assert!(md.contains("<strong>粗体</strong>"));
+    assert!(md.contains("<code>代码</code>"));
 
     // 素材软删不影响页面
     clipcraft_lib::db::repo::library_repo::soft_delete(&db.pool, "whatever").await.ok();

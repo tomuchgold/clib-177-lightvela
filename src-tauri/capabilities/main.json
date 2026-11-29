@@ -1,7 +1,7 @@
 {
   "identifier": "main-capability",
   "description": "ClipCraft main + quick-panel windows",
-  "windows": ["main", "quick-panel"],
+  "windows": ["main", "quick-panel", "print-view-*"],
   "permissions": [
     "core:default",
     "core:window:allow-show",

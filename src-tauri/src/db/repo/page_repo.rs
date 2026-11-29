@@ -25,6 +25,8 @@ pub struct Block {
     pub image_width: Option<i64>,
     pub image_height: Option<i64>,
     pub sort_order: i64,
+    pub rotation: i64,
+    pub scale: f64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -109,8 +111,8 @@ pub async fn touch_page(pool: &SqlitePool, page_id: &str) -> Result<()> {
 
 pub async fn insert_block(pool: &SqlitePool, block: &Block) -> Result<()> {
     sqlx::query(
-        "INSERT INTO blocks (id, page_id, kind, content, image_path, image_width, image_height, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO blocks (id, page_id, kind, content, image_path, image_width, image_height, sort_order, rotation, scale, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&block.id)
     .bind(&block.page_id)
@@ -120,6 +122,8 @@ pub async fn insert_block(pool: &SqlitePool, block: &Block) -> Result<()> {
     .bind(&block.image_width)
     .bind(&block.image_height)
     .bind(&block.sort_order)
+    .bind(&block.rotation)
+    .bind(&block.scale)
     .bind(&block.created_at)
     .bind(&block.updated_at)
     .execute(pool)
@@ -182,6 +186,26 @@ pub async fn reorder_blocks(pool: &SqlitePool, page_id: &str, block_ids: &[Strin
             .await?;
     }
     tx.commit().await?;
+    Ok(())
+}
+
+pub async fn update_block_transform(
+    pool: &SqlitePool,
+    id: &str,
+    rotation: i64,
+    scale: f64,
+) -> Result<()> {
+    let n = sqlx::query("UPDATE blocks SET rotation = ?, scale = ?, updated_at = ? WHERE id = ?")
+        .bind(rotation)
+        .bind(scale)
+        .bind(Db::now())
+        .bind(id)
+        .execute(pool)
+        .await?
+        .rows_affected();
+    if n == 0 {
+        return Err(AppError::NotFound(format!("block {id}")));
+    }
     Ok(())
 }
 

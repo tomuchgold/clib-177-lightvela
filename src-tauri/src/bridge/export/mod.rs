@@ -30,6 +30,8 @@ pub enum DocItem {
         abs_path: std::path::PathBuf,
         width: Option<i64>,
         height: Option<i64>,
+        rotation: i64,
+        scale: f64,
     },
     Delimiter,
 }
@@ -47,6 +49,8 @@ pub async fn build_page_doc(db: &crate::db::Db, page_id: &str) -> AppResult<Page
                     .join(b.image_path.unwrap_or_default()),
                 width: b.image_width,
                 height: b.image_height,
+                rotation: b.rotation,
+                scale: b.scale,
             },
             _ => DocItem::Delimiter,
         })

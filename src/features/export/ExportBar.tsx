@@ -1,5 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
-import { copyPageToClipboard, exportPageHtml } from "@/shared/api";
+import { copyPageToClipboard, exportPageHtml, exportPagePdf } from "@/shared/api";
 
 interface Props {
   pageId: string | null;
@@ -25,6 +25,12 @@ export default function ExportBar({ pageId }: Props) {
     await exportPageHtml(pageId, path);
   };
 
+  const doExportPdf = async () => {
+    if (!pageId) return;
+    // 打开打印视图窗口，自动唤起系统打印对话框，选择「另存为 PDF」
+    await exportPagePdf(pageId, "unused");
+  };
+
   return (
     <div className="flex items-center gap-2">
       <button
@@ -43,9 +49,13 @@ export default function ExportBar({ pageId }: Props) {
       >
         导出 HTML
       </button>
-      <span className="text-[10px] text-neutral-600" title="PDF 导出将在后续版本接入 WebView 打印">
-        导出 PDF（开发中）
-      </span>
+      <button
+        onClick={doExportPdf}
+        className="rounded border border-blue-700 bg-blue-700/30 px-3 py-1 text-xs text-blue-300 hover:bg-blue-700/50"
+        title="打开打印视图，在系统打印对话框选择「另存为 PDF」"
+      >
+        导出 PDF
+      </button>
     </div>
   );
 }

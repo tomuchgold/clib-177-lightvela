@@ -24,18 +24,19 @@ impl Exporter for HtmlExporter {
                 DocItem::Text(t) => {
                     body.push_str(&format!(
                         "<p>{}</p>\n",
-                        escape_html(t).replace('\n', "<br/>")
+                        render_markdown_lite(t)
                     ));
                 }
-                DocItem::Image { abs_path, width, height } => {
+                DocItem::Image { abs_path, width, rotation, scale, .. } => {
                     let bytes = std::fs::read(abs_path)?;
                     let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+                    let w = match width {
+                        Some(w) if *w > 0 => format!("width:{}px;", w),
+                        _ => String::new(),
+                    };
                     body.push_str(&format!(
-                        "<img src=\"data:image/png;base64,{b64}\" style=\"max-width:100%;{size}\" alt=\"\"/>\n",
-                        size = match (width, height) {
-                            (Some(w), _) if *w > 0 => format!("width:{}px", w),
-                            _ => String::new(),
-                        }
+                        "<img src=\"data:image/png;base64,{b64}\" style=\"{w}max-width:100%;transform:rotate({rot}deg) scale({s});\" alt=\"\"/>\n",
+                        rot = rotation, s = scale
                     ));
                 }
                 DocItem::Delimiter => {
@@ -61,6 +62,63 @@ fn escape_html(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// Markdown 子集渲染（0.3 富文本）：# 标题、**粗体**、`行内代码`，逐行处理
+pub fn render_markdown_lite(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            let esc = escape_html(line);
+            if let Some(h) = esc.strip_prefix("# ") {
+                format!("<h2>{h}</h2>")
+            } else if let Some(h) = esc.strip_prefix("## ") {
+                format!("<h3>{h}</h3>")
+            } else if let Some(h) = esc.strip_prefix("### ") {
+                format!("<h4>{h}</h4>")
+            } else if esc.trim() == "```" {
+                String::new() // 代码围栏行本身不输出
+            } else {
+                render_inline(&esc)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("<br/>")
+}
+
+fn render_inline(s: &str) -> String {
+    // **bold** 与 `code`（先 code 后 bold，避免嵌套干扰）
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(pos) = rest.find('`') {
+        let before = &rest[..pos];
+        out.push_str(&render_bold(before));
+        if let Some(end) = rest[pos + 1..].find('`') {
+            out.push_str(&format!("<code>{}</code>", &rest[pos + 1..pos + 1 + end]));
+            rest = &rest[pos + 2 + end..];
+        } else {
+            out.push('`');
+            rest = &rest[pos + 1..];
+        }
+    }
+    out.push_str(&render_bold(rest));
+    out
+}
+
+fn render_bold(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(pos) = rest.find("**") {
+        out.push_str(&rest[..pos]);
+        if let Some(end) = rest[pos + 2..].find("**") {
+            out.push_str(&format!("<strong>{}</strong>", &rest[pos + 2..pos + 2 + end]));
+            rest = &rest[pos + 4 + end..];
+        } else {
+            out.push_str("**");
+            rest = &rest[pos + 2..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 const TEMPLATE: &str = r#"<!DOCTYPE html>
 <html lang="zh">
 <head>
@@ -79,6 +137,14 @@ const TEMPLATE: &str = r#"<!DOCTYPE html>
 <body>
 <h1>{{TITLE}}</h1>
 {{BODY}}
+<script>
+  // 带 ?autoprint=1 打开时自动唤起系统打印对话框（PDF 导出走这里）
+  window.addEventListener('load', () => {
+    if (new URLSearchParams(location.search).has('autoprint')) {
+      setTimeout(() => window.print(), 500);
+    }
+  });
+</script>
 </body>
 </html>
 "#;

@@ -2,7 +2,8 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useState } from "react";
 import type { Block } from "@/shared/types";
-import { resolveAssetPath } from "@/shared/api";
+import { resolveAssetPath, updateBlockTransform } from "@/shared/api";
+import { renderMarkdownLite } from "@/shared/md";
 import { convertFileSrc } from "@tauri-apps/api/core";
 
 interface Props {
@@ -77,8 +78,8 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
   const [editing, setEditing] = useState(block.kind === "text" && !block.content);
   const [draft, setDraft] = useState(block.content ?? "");
   const [absPath, setAbsPath] = useState<string | null>(null);
-  const [rotation, setRotation] = useState(0);
-  const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(block.rotation ?? 0);
+  const [zoom, setZoom] = useState(block.scale ?? 1);
   const [showTools, setShowTools] = useState(false);
 
   useEffect(() => {
@@ -144,23 +145,35 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
       {block.kind === "image" && (
         <div className="flex gap-1 px-4 pt-2 pl-7">
           <button
-            onClick={() => setRotation((r) => (r + 90) % 360)}
+            onClick={() => {
+              const r = (rotation + 90) % 360;
+              setRotation(r);
+              updateBlockTransform(block.id, r, zoom).catch(console.error);
+            }}
             className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300 hover:bg-neutral-700"
-            title="旋转 90°"
+            title="旋转 90°（自动保存）"
           >
             ⟳ 旋转
           </button>
           <button
-            onClick={() => setZoom((z) => Math.min(2, z + 0.25))}
+            onClick={() => {
+              const z = Math.min(2, zoom + 0.25);
+              setZoom(z);
+              updateBlockTransform(block.id, rotation, z).catch(console.error);
+            }}
             className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300 hover:bg-neutral-700"
-            title="放大"
+            title="放大（自动保存）"
           >
             ＋
           </button>
           <button
-            onClick={() => setZoom((z) => Math.max(0.25, z - 0.25))}
+            onClick={() => {
+              const z = Math.max(0.25, zoom - 0.25);
+              setZoom(z);
+              updateBlockTransform(block.id, rotation, z).catch(console.error);
+            }}
             className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300 hover:bg-neutral-700"
-            title="缩小"
+            title="缩小（自动保存）"
           >
             －
           </button>
@@ -190,8 +203,14 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
             <p
               onDoubleClick={() => setEditing(true)}
               className="whitespace-pre-wrap break-words text-sm text-neutral-100"
+              title="双击编辑（支持 # 标题 **粗体** `代码`）"
+              dangerouslySetInnerHTML={
+                block.content
+                  ? { __html: renderMarkdownLite(block.content) }
+                  : undefined
+              }
             >
-              {block.content || <span className="text-neutral-500">（双击编辑文本）</span>}
+              {block.content ? undefined : <span className="text-neutral-500">（双击编辑文本）</span>}
             </p>
           )
         )}

@@ -105,11 +105,24 @@ pub(crate) async fn insert_block(
         image_width,
         image_height,
         sort_order: sort,
+        rotation: 0,
+        scale: 1.0,
         created_at: Db::now(),
         updated_at: Db::now(),
     };
     repo::page_repo::insert_block(pool, &block).await?;
     Ok(block)
+}
+
+/// 持久化图片块的旋转/缩放（0.3：图片变换保存）
+pub async fn update_block_transform(
+    pool: &SqlitePool,
+    block_id: &str,
+    rotation: i64,
+    scale: f64,
+) -> AppResult<()> {
+    repo::page_repo::update_block_transform(pool, block_id, rotation, scale).await?;
+    Ok(())
 }
 
 pub fn validate_kind(kind: &str) -> AppResult<BlockKind> {

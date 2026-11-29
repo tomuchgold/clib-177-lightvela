@@ -46,6 +46,8 @@ export interface Block {
   imageWidth: number | null;
   imageHeight: number | null;
   sortOrder: number;
+  rotation: number;
+  scale: number;
   createdAt: string;
   updatedAt: string;
 }

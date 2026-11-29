@@ -1,27 +1,41 @@
-use std::path::Path;
+use std::path::PathBuf;
 
-use async_trait::async_trait;
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
-use crate::db::error::{AppError, AppResult};
 use crate::db::Db;
+use crate::db::error::AppResult;
 
-use super::Exporter;
+/// 打开"打印视图"窗口：加载带 autoprint 参数的导出 HTML，
+/// 页面加载完成后自动调起系统打印对话框（用户选择"另存为 PDF"）。
+/// 说明：wry/tauri 目前没有暴露程序化 print_to_pdf，此方案全平台可用且保留图片与中文字体。
+pub async fn open_print_view(
+    app: &tauri::AppHandle,
+    db: &Db,
+    page_id: &str,
+) -> AppResult<PathBuf> {
+    let out = db.data_dir.join("exports").join(format!("print-{page_id}.html"));
+    super::html::export_html(db, page_id, &out).await?;
 
-/// PDF 导出：抽象已就位，具体实现后续接入
-/// 方案 A（优先）：复用系统 WebView（tauri 的 webview window）加载导出的 HTML 并调用 print-to-pdf
-/// 方案 B：headless chromium / printpdf 纯 Rust 生成
-pub struct PdfExporter;
-
-#[async_trait]
-impl Exporter for PdfExporter {
-    fn format_name(&self) -> &'static str {
-        "pdf"
+    let label = format!("print-view-{page_id}");
+    // 已存在则先关掉旧窗口
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.close();
     }
+    let url = format!("{}?autoprint=1", out.to_string_lossy());
+    let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(
+        url.parse().map_err(|e| crate::db::error::AppError::Invalid(format!("bad url: {e}")))?,
+    ))
+    .title("打印 / 另存为 PDF")
+    .inner_size(860.0, 900.0)
+    .build()
+    .map_err(|e| crate::db::error::AppError::Invalid(format!("打开打印窗口失败: {e}")))?;
 
-    async fn export(&self, _db: &Db, _page_id: &str, _out_path: &Path) -> AppResult<()> {
-        // TODO: 接入 WebView print-to-pdf
-        Err(AppError::Export(
-            "PDF 导出尚未实现：当前版本请先导出 HTML，再用浏览器打印为 PDF".into(),
-        ))
-    }
+    // 加载完自动唤起打印对话框
+    let win = window.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        let _ = win.eval("setTimeout(() => window.print(), 300);");
+        let _ = win.emit("noop", ());
+    });
+    Ok(out)
 }

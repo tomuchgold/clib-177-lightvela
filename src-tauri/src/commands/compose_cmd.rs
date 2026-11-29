@@ -63,6 +63,16 @@ pub async fn delete_block(db: State<'_, Db>, block_id: String) -> AppResult<()> 
 }
 
 #[tauri::command]
+pub async fn update_block_transform(
+    db: State<'_, Db>,
+    block_id: String,
+    rotation: i64,
+    scale: f64,
+) -> AppResult<()> {
+    compose::update_block_transform(&db.pool, &block_id, rotation, scale).await
+}
+
+#[tauri::command]
 pub async fn reorder_blocks(
     db: State<'_, Db>,
     page_id: String,

@@ -60,14 +60,15 @@ pub async fn export_page_html(
 
 #[tauri::command]
 pub async fn export_page_pdf(
+    app: tauri::AppHandle,
     db: State<'_, Db>,
     page_id: String,
-    out_path: PathBuf,
+    _out_path: PathBuf,
 ) -> AppResult<String> {
-    bridge::export::pdf::PdfExporter
-        .export(&db, &page_id, &out_path)
-        .await?;
-    Ok(out_path.display().to_string())
+    // tauri/wry 尚未提供直接 print_to_pdf API（0.57 仍无）。
+    // 落地方案：生成打印视图 HTML，打开独立打印窗口并自动唤起系统"打印 → 另存为 PDF"。
+    let html_path = bridge::export::pdf::open_print_view(&app, &db, &page_id).await?;
+    Ok(html_path.display().to_string())
 }
 
 /// 把 appdata 相对路径转成前端可用的绝对路径（asset 协议用）

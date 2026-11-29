@@ -41,6 +41,8 @@ export const updateBlockText = (blockId: string, content: string) =>
   invoke<void>("update_block_text", { blockId, content });
 export const deleteBlock = (blockId: string) =>
   invoke<void>("delete_block", { blockId });
+export const updateBlockTransform = (blockId: string, rotation: number, scale: number) =>
+  invoke<void>("update_block_transform", { blockId, rotation, scale });
 export const reorderBlocks = (pageId: string, blockIds: string[]) =>
   invoke<void>("reorder_blocks", { pageId, blockIds });
 
