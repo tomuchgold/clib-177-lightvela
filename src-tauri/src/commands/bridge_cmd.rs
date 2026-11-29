@@ -68,7 +68,18 @@ pub async fn export_page_pdf(
 ) -> AppResult<String> {
     // tauri/wry 尚未提供直接 print_to_pdf API（0.57 仍无）。
     // 落地方案：生成打印视图 HTML，打开独立打印窗口并自动唤起系统"打印 → 另存为 PDF"。
-    let html_path = bridge::export::pdf::open_print_view(&app, &db, &page_id).await?;
+    let html_path = bridge::export::pdf::open_print_view(&app, &db, &page_id, true).await?;
+    Ok(html_path.display().to_string())
+}
+
+/// 导出前预览：打开打印视图但不自动唤起打印对话框
+#[tauri::command]
+pub async fn preview_page(
+    app: tauri::AppHandle,
+    db: State<'_, Db>,
+    page_id: String,
+) -> AppResult<String> {
+    let html_path = bridge::export::pdf::open_print_view(&app, &db, &page_id, false).await?;
     Ok(html_path.display().to_string())
 }
 

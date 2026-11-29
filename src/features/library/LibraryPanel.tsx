@@ -9,6 +9,9 @@ import {
   saveCurrentClipboardToLibrary,
   toggleLibraryPin,
   updateLibraryTags,
+  batchDeleteLibrary,
+  batchInsertLibrary,
+  batchUpdateTags,
 } from "@/shared/api";
 
 /// 素材库图片缩略图（asset 协议直读 appdata 文件；优先 images/thumbs/ 缩略图，失败回退原图）
@@ -42,6 +45,14 @@ export default function LibraryPanel({ activePageId, onGotoCompose }: Props) {
   const [query, setQuery] = useState("");
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const toggleSel = (id: string) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
 
   const refresh = useCallback(async () => {
     let list = await listLibrary(query);
@@ -127,6 +138,50 @@ export default function LibraryPanel({ activePageId, onGotoCompose }: Props) {
 
         {toast && <div className="rounded bg-emerald-900/60 px-3 py-2 text-xs">{toast}</div>}
 
+        {selected.size > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded border border-sky-800 bg-sky-900/30 px-3 py-2">
+            <span className="text-xs text-sky-300">已选 {selected.size} 条：</span>
+            <button
+              onClick={async () => {
+                if (!activePageId) { setToast("请先选择页面"); return; }
+                const n = await batchInsertLibrary([...selected], activePageId);
+                setSelected(new Set());
+                setToast(`已批量插入 ${n} 条`);
+                onGotoCompose();
+              }}
+              className="rounded bg-emerald-700 px-2 py-1 text-xs hover:bg-emerald-600"
+            >
+              插入页面
+            </button>
+            <button
+              onClick={async () => {
+                const t = prompt("批量设置标签（覆盖，逗号分隔，留空=清空）", "");
+                if (t === null) return;
+                await batchUpdateTags([...selected], t);
+                setSelected(new Set());
+                refresh();
+              }}
+              className="rounded bg-sky-700 px-2 py-1 text-xs hover:bg-sky-600"
+            >
+              设标签
+            </button>
+            <button
+              onClick={async () => {
+                if (!confirm(`确定删除 ${selected.size} 条素材吗？可在设置页回收站还原。`)) return;
+                await batchDeleteLibrary([...selected]);
+                setSelected(new Set());
+                refresh();
+              }}
+              className="rounded bg-red-900/60 px-2 py-1 text-xs text-red-300 hover:bg-red-800"
+            >
+              删除
+            </button>
+            <button onClick={() => setSelected(new Set())} className="text-xs text-neutral-400 hover:underline">
+              取消选择
+            </button>
+          </div>
+        )}
+
         {items.length === 0 && (
           <p className="mt-16 text-center text-sm text-neutral-500">
             素材库是空的 —— 复制任意文本/图片，捕获后会出现在右上角捕获列表，点击即可收藏
@@ -136,6 +191,12 @@ export default function LibraryPanel({ activePageId, onGotoCompose }: Props) {
         {items.map((it) => (
           <div key={it.id} className="group rounded-lg border border-neutral-800 bg-neutral-900/60 p-3">
             <div className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                checked={selected.has(it.id)}
+                onChange={() => toggleSel(it.id)}
+                className="mt-1 accent-emerald-600"
+              />
               <button
                 onClick={async () => { await toggleLibraryPin(it.id); refresh(); }}
                 className={`text-sm ${it.pinned ? "text-amber-400" : "text-neutral-600 hover:text-amber-400"}`}

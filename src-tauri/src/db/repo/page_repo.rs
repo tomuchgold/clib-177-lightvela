@@ -86,12 +86,35 @@ pub async fn next_page_sort(pool: &SqlitePool) -> Result<i64> {
 }
 
 pub async fn delete_page(pool: &SqlitePool, id: &str) -> Result<()> {
+    // 软删页面与其块，回收站可整页还原
     sqlx::query("UPDATE pages SET deleted_at = ? WHERE id = ?")
         .bind(Db::now())
         .bind(id)
         .execute(pool)
         .await?;
-    sqlx::query("DELETE FROM blocks WHERE page_id = ?")
+    sqlx::query("UPDATE blocks SET deleted_at = ? WHERE page_id = ?")
+        .bind(Db::now())
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn list_deleted_pages(pool: &SqlitePool) -> Result<Vec<Page>> {
+    Ok(sqlx::query_as::<_, Page>(
+        "SELECT id, title, sort_order, created_at, updated_at FROM pages WHERE deleted_at IS NOT NULL ORDER BY updated_at DESC",
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn restore_page(pool: &SqlitePool, id: &str) -> Result<()> {
+    sqlx::query("UPDATE pages SET deleted_at = NULL, updated_at = ? WHERE id = ?")
+        .bind(Db::now())
+        .bind(id)
+        .execute(pool)
+        .await?;
+    sqlx::query("UPDATE blocks SET deleted_at = NULL WHERE page_id = ?")
         .bind(id)
         .execute(pool)
         .await?;
@@ -133,7 +156,7 @@ pub async fn insert_block(pool: &SqlitePool, block: &Block) -> Result<()> {
 
 pub async fn list_blocks(pool: &SqlitePool, page_id: &str) -> Result<Vec<Block>> {
     Ok(sqlx::query_as::<_, Block>(
-        "SELECT * FROM blocks WHERE page_id = ? ORDER BY sort_order",
+        "SELECT * FROM blocks WHERE page_id = ? AND deleted_at IS NULL ORDER BY sort_order",
     )
     .bind(page_id)
     .fetch_all(pool)

@@ -1,5 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
-import { copyPageToClipboard, exportPageHtml, exportPagePdf, exportPageSlides } from "@/shared/api";
+import { copyPageToClipboard, exportPageHtml, exportPagePdf, exportPageSlides, previewPage } from "@/shared/api";
 
 interface Props {
   pageId: string | null;
@@ -55,6 +55,16 @@ export default function ExportBar({ pageId }: Props) {
         className="rounded border border-emerald-700 bg-emerald-700/30 px-3 py-1 text-xs text-emerald-300 hover:bg-emerald-700/50"
       >
         导出 HTML
+      </button>
+      <button
+        onClick={async () => {
+          if (!pageId) return;
+          await previewPage(pageId);
+        }}
+        className="rounded border border-neutral-600 px-3 py-1 text-xs text-neutral-300 hover:bg-neutral-800"
+        title="打开排版预览窗口（不弹打印对话框）"
+      >
+        预览
       </button>
       <button
         onClick={doExportPdf}

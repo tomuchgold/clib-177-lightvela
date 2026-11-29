@@ -1,11 +1,31 @@
 import { useEffect, useState } from "react";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
-import { getSetting, setSetting } from "@/shared/api";
+import { getSetting, setSetting, listTrash, restorePage, restoreLibraryItem } from "@/shared/api";
+
+interface TrashData {
+  pages: { id: string; title: string; updatedAt: string }[];
+  library: { id: string; title: string | null; kind: string; updatedAt: string }[];
+}
 
 export default function SettingsView() {
   const [captureOn, setCaptureOn] = useState(true);
   const [autostart, setAutostart] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [trash, setTrash] = useState<TrashData | null>(null);
+  const [trashMsg, setTrashMsg] = useState<string | null>(null);
+
+  const loadTrash = () => listTrash().then(setTrash).catch(() => setTrash({ pages: [], library: [] }));
+
+  const doRestorePage = async (id: string) => {
+    await restorePage(id);
+    setTrashMsg("页面已还原，回「文档」页即可看到。");
+    loadTrash();
+  };
+  const doRestoreLib = async (id: string) => {
+    await restoreLibraryItem(id);
+    setTrashMsg("素材已还原。");
+    loadTrash();
+  };
 
   useEffect(() => {
     (async () => {
@@ -72,6 +92,52 @@ export default function SettingsView() {
           </p>
         </div>
       )}
+
+      <hr className="my-6 border-neutral-800" />
+      <div className="max-w-lg">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold text-neutral-300">回收站</h3>
+          <button
+            onClick={loadTrash}
+            className="rounded bg-neutral-800 px-2 py-0.5 text-[10px] text-neutral-300 hover:bg-neutral-700"
+          >
+            刷新
+          </button>
+        </div>
+        {trashMsg && <p className="mt-2 text-[11px] text-amber-300">{trashMsg}</p>}
+        {trash === null ? (
+          <p className="mt-2 text-[11px] text-neutral-600">点「刷新」查看已删除的页面与素材</p>
+        ) : trash.pages.length === 0 && trash.library.length === 0 ? (
+          <p className="mt-2 text-[11px] text-neutral-600">回收站是空的</p>
+        ) : (
+          <>
+            {trash.pages.length > 0 && (
+              <>
+                <p className="mt-2 text-[10px] font-bold text-neutral-500">已删除页面</p>
+                {trash.pages.map((p) => (
+                  <div key={p.id} className="mt-1 flex items-center justify-between rounded bg-neutral-800/60 px-2 py-1">
+                    <span className="text-[11px] text-neutral-300">{p.title}</span>
+                    <button onClick={() => doRestorePage(p.id)} className="rounded bg-emerald-800 px-2 py-0.5 text-[10px] text-emerald-300 hover:bg-emerald-700">还原</button>
+                  </div>
+                ))}
+              </>
+            )}
+            {trash.library.length > 0 && (
+              <>
+                <p className="mt-2 text-[10px] font-bold text-neutral-500">已删除素材</p>
+                {trash.library.map((l) => (
+                  <div key={l.id} className="mt-1 flex items-center justify-between rounded bg-neutral-800/60 px-2 py-1">
+                    <span className="line-clamp-1 text-[11px] text-neutral-300">
+                      {l.kind === "image" ? "🖼 " : ""}{l.title || "（无标题）"}
+                    </span>
+                    <button onClick={() => doRestoreLib(l.id)} className="ml-2 shrink-0 rounded bg-emerald-800 px-2 py-0.5 text-[10px] text-emerald-300 hover:bg-emerald-700">还原</button>
+                  </div>
+                ))}
+              </>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ pub mod capture_cmd;
 pub mod compose_cmd;
 pub mod library_cmd;
 pub mod settings_cmd;
+pub mod trash_cmd;
 
 use tauri::generate_handler;
 
@@ -37,9 +38,16 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         bridge_cmd::export_page_slides,
         bridge_cmd::search_all,
         bridge_cmd::paste_clipboard_item,
+        bridge_cmd::preview_page,
         settings_cmd::get_setting,
         settings_cmd::set_setting,
         settings_cmd::list_db_backups,
-        settings_cmd::restore_db_backup
+        settings_cmd::restore_db_backup,
+        trash_cmd::list_trash,
+        trash_cmd::restore_page,
+        trash_cmd::restore_library_item,
+        trash_cmd::batch_delete_library,
+        trash_cmd::batch_insert_library,
+        trash_cmd::batch_update_tags
     ]
 }

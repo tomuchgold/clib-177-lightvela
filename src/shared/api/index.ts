@@ -75,6 +75,22 @@ export const pasteClipboardItem = (itemId: string) =>
 export const updateLibraryTags = (id: string, tags: string) =>
   invoke<void>("update_library_tags", { id, tags });
 
+// trash & batch
+export const listTrash = () =>
+  invoke<{ pages: { id: string; title: string; updatedAt: string }[]; library: { id: string; title: string | null; kind: string; updatedAt: string }[] }>("list_trash");
+export const restorePage = (id: string) => invoke<void>("restore_page", { id });
+export const restoreLibraryItem = (id: string) =>
+  invoke<void>("restore_library_item", { id });
+export const batchDeleteLibrary = (ids: string[]) =>
+  invoke<number>("batch_delete_library", { ids });
+export const batchInsertLibrary = (ids: string[], pageId: string) =>
+  invoke<number>("batch_insert_library", { ids, pageId });
+export const batchUpdateTags = (ids: string[], tags: string) =>
+  invoke<number>("batch_update_tags", { ids, tags });
+export const previewPage = (pageId: string) =>
+  invoke<string>("preview_page", { pageId });
+
+
 // settings
 export const getSetting = (key: string) =>
   invoke<string | null>("get_setting", { key });

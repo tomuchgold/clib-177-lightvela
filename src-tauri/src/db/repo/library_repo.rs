@@ -108,3 +108,20 @@ pub async fn soft_delete(pool: &SqlitePool, id: &str) -> Result<()> {
         .await?;
     Ok(())
 }
+
+pub async fn list_deleted(pool: &SqlitePool) -> Result<Vec<LibraryItem>> {
+    Ok(sqlx::query_as::<_, LibraryItem>(
+        "SELECT * FROM library_items WHERE deleted_at IS NOT NULL ORDER BY updated_at DESC",
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn restore(pool: &SqlitePool, id: &str) -> Result<()> {
+    sqlx::query("UPDATE library_items SET deleted_at = NULL, updated_at = ? WHERE id = ?")
+        .bind(Db::now())
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}

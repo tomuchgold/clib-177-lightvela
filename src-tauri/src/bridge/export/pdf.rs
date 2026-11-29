@@ -12,6 +12,7 @@ pub async fn open_print_view(
     app: &tauri::AppHandle,
     db: &Db,
     page_id: &str,
+    auto_print: bool,
 ) -> AppResult<PathBuf> {
     let out = db.data_dir.join("exports").join(format!("print-{page_id}.html"));
     super::html::export_html(db, page_id, &out).await?;
@@ -30,12 +31,13 @@ pub async fn open_print_view(
     .build()
     .map_err(|e| crate::db::error::AppError::Invalid(format!("打开打印窗口失败: {e}")))?;
 
-    // 加载完自动唤起打印对话框
-    let win = window.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(1200));
-        let _ = win.eval("setTimeout(() => window.print(), 300);");
-        let _ = win.emit("noop", ());
-    });
+    // 加载完按需自动唤起打印对话框（预览模式不唤起）
+    if auto_print {
+        let win = window.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(1200));
+            let _ = win.eval("setTimeout(() => window.print(), 300);");
+        });
+    }
     Ok(out)
 }
