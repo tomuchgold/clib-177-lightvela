@@ -10,6 +10,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
     generate_handler![
         capture_cmd::get_clipboard_items,
         capture_cmd::clear_clipboard_item,
+        capture_cmd::capture_status,
         library_cmd::list_library,
         library_cmd::save_current_clipboard_to_library,
         library_cmd::save_clipboard_item_to_library,

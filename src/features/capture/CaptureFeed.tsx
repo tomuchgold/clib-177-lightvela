@@ -1,23 +1,33 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import type { ClipboardItem } from "@/shared/types";
-import { getClipboardItems, insertItemToPage } from "@/shared/api";
+import { captureStatus, getClipboardItems, insertItemToPage } from "@/shared/api";
 
 /// 右侧捕获流水：最新剪贴板内容，可直接插入页面
 export default function CaptureFeed() {
   const [items, setItems] = useState<ClipboardItem[]>([]);
+  const [status, setStatus] = useState<{ alive: boolean; lastError: string | null } | null>(null);
 
   const refresh = () => getClipboardItems(30).then(setItems).catch(console.error);
   useEffect(() => {
     refresh();
+    captureStatus().then(setStatus).catch(console.error);
     const un = listen("clip-captured", () => refresh());
     return () => { un.then((f) => f()); };
   }, []);
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-neutral-800 px-3 py-2 text-xs font-semibold text-neutral-400">
-        剪贴板捕获
+      <div className="flex items-center justify-between border-b border-neutral-800 px-3 py-2 text-xs font-semibold text-neutral-400">
+        <span>剪贴板捕获</span>
+        {status && (
+          <span
+            className={`text-[10px] font-normal ${status.alive ? "text-emerald-400" : "text-red-400"}`}
+            title={status.lastError ?? undefined}
+          >
+            {status.alive ? "● 运行中" : "○ 已停止"}
+          </span>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {items.map((it) => (

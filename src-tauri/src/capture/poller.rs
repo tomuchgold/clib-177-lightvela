@@ -30,7 +30,13 @@ pub fn run(db: Db, notify_tx: Sender<String>) {
         std::thread::sleep(POLL_INTERVAL);
         let content = match super::read_clipboard() {
             Ok(c) => c,
-            Err(_) => continue, // 空剪贴板或无权限，静默重试
+            Err(e) => {
+                // 空剪贴板是常态，只记录非"empty"错误
+                if !e.to_string().contains("empty") {
+                    super::status::set_error(Some(format!("{e}")));
+                }
+                continue;
+            }
         };
 
         let result = rt.block_on(handle_content(&pool, &data_dir, content, &last_hash));
@@ -40,7 +46,10 @@ pub fn run(db: Db, notify_tx: Sender<String>) {
                 let _ = notify_tx.send(kind);
             }
             Ok(None) => {} // 重复或被过滤
-            Err(e) => log::warn!("capture failed: {e}"),
+            Err(e) => {
+                super::status::set_error(Some(format!("{e}")));
+                log::warn!("capture failed: {e}");
+            }
         }
     }
 }

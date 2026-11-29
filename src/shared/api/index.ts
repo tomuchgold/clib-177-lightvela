@@ -7,6 +7,9 @@ export const getClipboardItems = (limit = 100) =>
 export const clearClipboardItem = (id: string) =>
   invoke<void>("clear_clipboard_item", { id });
 
+export const captureStatus = () =>
+  invoke<{ alive: boolean; lastError: string | null }>("capture_status");
+
 // library
 export const listLibrary = (query = "") =>
   invoke<LibraryItem[]>("list_library", { query });

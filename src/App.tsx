@@ -15,6 +15,7 @@ export default function App() {
   const [showAbout, setShowAbout] = useState(false);
   const [pages, setPages] = useState<Page[]>([]);
   const [activePageId, setActivePageId] = useState<string | null>(null);
+  const [captureDot, setCaptureDot] = useState(false);
 
   const refreshPages = async () => {
     const list = await listPages();
@@ -31,6 +32,7 @@ export default function App() {
     const un = listen<string>("clip-captured", () => {
       // 捕获到新内容时通知 library 面板刷新（经事件总线，简单起见直接刷新列表）
       window.dispatchEvent(new CustomEvent("clipcraft:refresh-library"));
+      setCaptureDot(true);
     });
     return () => { un.then((f) => f()); };
   }, []);
@@ -47,6 +49,14 @@ export default function App() {
     <div className="flex h-screen flex-col bg-neutral-950 text-neutral-100">
       <header className="flex items-center gap-3 border-b border-neutral-800 px-4 py-2">
         <h1 className="text-sm font-bold tracking-wide text-emerald-400">ClipVela</h1>
+        {captureDot && (
+          <span
+            className="rounded bg-emerald-900/70 px-2 py-0.5 text-[10px] text-emerald-300"
+            title="检测到新的剪贴板内容"
+          >
+            ● 已捕获
+          </span>
+        )}
         <nav className="flex gap-1">
           {(["compose", "library"] as Tab[]).map((t) => (
             <button
@@ -84,7 +94,7 @@ export default function App() {
         ) : (
           <LibraryPanel activePageId={activePageId} onGotoCompose={() => setTab("compose")} />
         )}
-        <aside className="hidden w-64 shrink-0 border-l border-neutral-800 xl:block">
+        <aside className="flex w-64 shrink-0 border-l border-neutral-800">
           <CaptureFeed />
         </aside>
       </div>

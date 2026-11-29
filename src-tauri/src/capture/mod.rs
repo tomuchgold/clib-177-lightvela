@@ -54,5 +54,30 @@ pub fn start_capture_thread(
     db: crate::db::Db,
     tx: mpsc::Sender<String>,
 ) -> std::thread::JoinHandle<()> {
-    std::thread::spawn(move || poller::run(db, tx))
+    std::thread::spawn(move || {
+        crate::capture::status::set_alive(true);
+        poller::run(db, tx)
+    })
+}
+
+/// 诊断状态（供 capture_status 命令读取）
+pub mod status {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ALIVE: AtomicBool = AtomicBool::new(false);
+    static LAST_ERROR: once_cell::sync::Lazy<std::sync::Mutex<Option<String>>> =
+        once_cell::sync::Lazy::new(|| std::sync::Mutex::new(None));
+
+    pub fn set_alive(v: bool) {
+        ALIVE.store(v, Ordering::Relaxed);
+    }
+    pub fn is_alive() -> bool {
+        ALIVE.load(Ordering::Relaxed)
+    }
+    pub fn set_error(e: Option<String>) {
+        *LAST_ERROR.lock().unwrap() = e;
+    }
+    pub fn last_error() -> Option<String> {
+        LAST_ERROR.lock().unwrap().clone()
+    }
 }
