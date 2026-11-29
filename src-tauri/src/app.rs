@@ -15,6 +15,15 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             None,
         ))
+        .on_window_event(|window, event| {
+            // 主窗口点 ✕ → 隐藏到托盘（捕获继续），退出走托盘菜单
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    window.hide().ok();
+                    api.prevent_close();
+                }
+            }
+        })
         .setup(|app| {
             // 初始化数据库
             let data_dir = app
