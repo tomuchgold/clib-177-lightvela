@@ -1,12 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import type { LibraryItem } from "@/shared/types";
 import {
   deleteLibraryItem,
   insertItemToPage,
   listLibrary,
+  resolveAssetPath,
   saveCurrentClipboardToLibrary,
   toggleLibraryPin,
 } from "@/shared/api";
+
+/// 素材库图片缩略图（asset 协议直读 appdata 文件）
+function LibraryImageThumb({ relPath }: { relPath: string | null }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!relPath) return;
+    resolveAssetPath(relPath).then(setSrc).catch(console.error);
+  }, [relPath]);
+  if (!src) return <p className="mt-1 text-xs text-neutral-500">加载缩略图…</p>;
+  return (
+    <img
+      src={convertFileSrc(src)}
+      alt=""
+      className="mt-1 max-h-32 max-w-full rounded border border-neutral-800 object-contain"
+    />
+  );
+}
 
 interface Props {
   activePageId: string | null;
@@ -82,7 +101,7 @@ export default function LibraryPanel({ activePageId, onGotoCompose }: Props) {
                 {it.kind === "text" ? (
                   <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-sm">{it.textContent}</p>
                 ) : (
-                  <p className="mt-1 text-xs text-neutral-400">图片素材：{it.imagePath}</p>
+                  <LibraryImageThumb relPath={it.imagePath} />
                 )}
               </div>
               <div className="flex flex-col gap-1 opacity-0 transition group-hover:opacity-100">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import {
   DndContext,
   closestCenter,
@@ -19,6 +20,7 @@ import {
   deleteBlock,
   deletePage,
   insertDelimiter,
+  insertTextBlock,
   listBlocks,
   renamePage,
   reorderBlocks,
@@ -26,6 +28,9 @@ import {
 } from "@/shared/api";
 import BlockRow from "./components/BlockRow";
 import PageTabs from "./components/PageTabs";
+
+// 3×3 表格模板（TSV，前端渲染为可编辑表格）
+const TABLE_TEMPLATE = "\t列A\t列B\t列C\n行1\t\t\t\n行2\t\t\t\n行3\t\t\t";
 
 interface Props {
   pages: Page[];
@@ -45,12 +50,20 @@ export default function ComposeView({ pages, activePageId, onSelectPage, onNewPa
   useEffect(() => {
     if (!activePageId) { setBlocks([]); return; }
     listBlocks(activePageId).then(setBlocks).catch(console.error);
+    // 后端在任何插入（素材库/捕获列表）后都会 emit blocks-changed，页面 id 作为 payload
+    const unTauri = listen<string>("blocks-changed", (e) => {
+      if (e.payload === activePageId)
+        listBlocks(activePageId).then(setBlocks).catch(console.error);
+    });
     const handler = (e: Event) => {
       if ((e as CustomEvent).detail === activePageId)
         listBlocks(activePageId).then(setBlocks).catch(console.error);
     };
     window.addEventListener("clipcraft:blocks-changed", handler);
-    return () => window.removeEventListener("clipcraft:blocks-changed", handler);
+    return () => {
+      unTauri.then((f) => f());
+      window.removeEventListener("clipcraft:blocks-changed", handler);
+    };
   }, [activePageId]);
 
   const persistOrder = async (next: Block[]) => {
@@ -97,7 +110,17 @@ export default function ComposeView({ pages, activePageId, onSelectPage, onNewPa
       {activePage ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-8 py-4">
           <div className="mx-auto max-w-3xl">
-            <div className="mb-3 flex justify-end">
+            <div className="mb-3 flex justify-end gap-2">
+              <button
+                onClick={async () => {
+                  if (!activePageId) return;
+                  await insertTextBlock(activePageId, TABLE_TEMPLATE);
+                  setBlocks(await listBlocks(activePageId));
+                }}
+                className="rounded border border-neutral-700 px-3 py-1 text-xs text-neutral-300 hover:bg-neutral-800"
+              >
+                ＋ 表格
+              </button>
               <button
                 onClick={addDelimiter}
                 className="rounded border border-neutral-700 px-3 py-1 text-xs text-neutral-300 hover:bg-neutral-800"
@@ -116,8 +139,9 @@ export default function ComposeView({ pages, activePageId, onSelectPage, onNewPa
                   <BlockRow
                     key={b.id}
                     block={b}
-                    onTextSave={async (content) => {
-                      await updateBlockText(b.id, content);
+                    onTextSave={async (blockId, content) => {
+                      await updateBlockText(blockId, content);
+                      setBlocks((cur) => cur.map((x) => (x.id === blockId ? { ...x, content } : x)));
                     }}
                     onDelete={async () => {
                       await deleteBlock(b.id);

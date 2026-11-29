@@ -40,6 +40,15 @@ pub async fn insert_delimiter(
 }
 
 #[tauri::command]
+pub async fn insert_text_block(
+    db: State<'_, Db>,
+    page_id: String,
+    content: String,
+) -> AppResult<Block> {
+    compose::insert_text_block(&db.pool, &page_id, &content).await
+}
+
+#[tauri::command]
 pub async fn update_block_text(
     db: State<'_, Db>,
     block_id: String,

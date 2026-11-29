@@ -54,6 +54,17 @@ pub async fn insert_delimiter(
     insert_block(pool, page_id, BlockKind::Delimiter, None, None, None, None, sort).await
 }
 
+/// 插入一个文本块（如表格 TSV 模板）
+pub async fn insert_text_block(
+    pool: &SqlitePool,
+    page_id: &str,
+    content: &str,
+) -> AppResult<repo::page_repo::Block> {
+    repo::page_repo::get_page(pool, page_id).await?;
+    let sort = repo::page_repo::next_block_sort(pool, page_id).await?;
+    insert_block(pool, page_id, BlockKind::Text, Some(content.to_string()), None, None, None, sort).await
+}
+
 pub async fn update_block_text(pool: &SqlitePool, block_id: &str, content: &str) -> AppResult<()> {
     repo::page_repo::update_block_content(pool, block_id, content).await?;
     let b = repo::page_repo::get_block(pool, block_id).await?;

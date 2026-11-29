@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import type { ClipboardItem } from "@/shared/types";
-import { captureStatus, getClipboardItems, insertItemToPage } from "@/shared/api";
+import { captureStatus, clearClipboardItem, getClipboardItems, insertItemToPage, saveClipboardItemToLibrary } from "@/shared/api";
+import { resolveAssetPath } from "@/shared/api";
+import { convertFileSrc } from "@tauri-apps/api/core";
+
+function CaptureImageThumb({ relPath }: { relPath: string | null }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!relPath) return;
+    resolveAssetPath(relPath).then(setSrc).catch(console.error);
+  }, [relPath]);
+  if (!src) return <span className="text-[10px] text-neutral-500">🖼 图片加载中…</span>;
+  return <img src={convertFileSrc(src)} alt="" className="max-h-20 max-w-full rounded border border-neutral-800" />;
+}
 
 /// 右侧捕获流水：最新剪贴板内容，可直接插入页面
 export default function CaptureFeed() {
@@ -33,19 +45,36 @@ export default function CaptureFeed() {
         {items.map((it) => (
           <div key={it.id} className="group mb-1.5 rounded border border-neutral-800/70 p-2">
             <p className="line-clamp-3 break-words text-xs text-neutral-300">
-              {it.kind === "text"
-                ? it.textContent
-                : `[${it.kind}]`}
+            {it.kind === "text" ? (
+              it.textContent
+            ) : (
+              <CaptureImageThumb relPath={it.imagePath} />
+            )}
             </p>
             <div className="mt-1 flex gap-2 opacity-0 transition group-hover:opacity-100">
               <button
-                onClick={() =>
-                  insertItemToPage({ clipboardItemId: it.id, pageId: window.__clipcraftActivePageId! })
-                    .catch(console.error)
-                }
+                onClick={async () => {
+                  if (!window.__clipcraftActivePageId) return;
+                  await insertItemToPage({ clipboardItemId: it.id, pageId: window.__clipcraftActivePageId! });
+                }}
                 className="text-[10px] text-emerald-400 hover:underline"
               >
                 插入
+              </button>
+              <button
+                onClick={async () => {
+                  await saveClipboardItemToLibrary(it.id);
+                  window.dispatchEvent(new CustomEvent("clipcraft:refresh-library"));
+                }}
+                className="text-[10px] text-amber-400 hover:underline"
+              >
+                收藏
+              </button>
+              <button
+                onClick={async () => { await clearClipboardItem(it.id); refresh(); }}
+                className="text-[10px] text-neutral-500 hover:text-red-400 hover:underline"
+              >
+                删除
               </button>
               <span className="text-[10px] text-neutral-600">
                 {new Date(it.createdAt).toLocaleTimeString()}

@@ -7,8 +7,67 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 
 interface Props {
   block: Block;
-  onTextSave: (content: string) => Promise<void>;
+  onTextSave: (blockId: string, content: string) => Promise<void>;
   onDelete: () => Promise<void>;
+}
+
+// 文本工具：纯前端内存操作，改完一键写回
+const TEXT_TOOLS: { label: string; title: string; fn: (s: string) => string }[] = [
+  { label: "去重行", title: "删除重复的行", fn: (s) => [...new Set(s.split("\n"))].join("\n") },
+  { label: "排序行", title: "按行排序", fn: (s) => s.split("\n").sort().join("\n") },
+  { label: "去空行", title: "删除空行", fn: (s) => s.split("\n").filter((l) => l.trim()).join("\n") },
+  { label: "修剪", title: "去掉首尾空白与行尾空格", fn: (s) => s.split("\n").map((l) => l.trimEnd()).join("\n").trim() },
+  { label: "A", title: "转大写", fn: (s) => s.toUpperCase() },
+  { label: "a", title: "转小写", fn: (s) => s.toLowerCase() },
+];
+
+const TABLE_TEMPLATE = "\t列A\t列B\t列C\n行1\t\t\t\n行2\t\t\t\n行3\t\t\t";
+void TABLE_TEMPLATE;
+
+function isTable(content: string) {
+  return content.includes("\t") && content.split("\n").length >= 2;
+}
+
+function TableView({ content, onSave }: { content: string; onSave: (c: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const rows = content.split("\n").map((r) => r.split("\t"));
+  if (editing) {
+    return (
+      <textarea
+        autoFocus
+        value={content}
+        onChange={(e) => onSave(e.target.value)}
+        onBlur={() => setEditing(false)}
+        className="min-h-32 w-full resize-y rounded bg-neutral-800 p-2 font-mono text-xs outline-none"
+      />
+    );
+  }
+  return (
+    <div onDoubleClick={() => setEditing(true)} className="overflow-x-auto" title="双击编辑原始 TSV">
+      <table className="w-full border-collapse text-xs">
+        <tbody>
+          {rows.map((cells, i) => (
+            <tr key={i}>
+              {cells.map((c, j) => (
+                <td
+                  key={j}
+                  contentEditable
+                  suppressContentEditableWarning
+                  onBlur={(e) => {
+                    rows[i][j] = e.currentTarget.textContent ?? "";
+                    onSave(rows.map((r) => r.join("\t")).join("\n"));
+                  }}
+                  className={`border border-neutral-700 px-2 py-1 ${i === 0 ? "bg-neutral-800 font-semibold" : ""}`}
+                >
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export default function BlockRow({ block, onTextSave, onDelete }: Props) {
@@ -18,11 +77,20 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
   const [editing, setEditing] = useState(block.kind === "text" && !block.content);
   const [draft, setDraft] = useState(block.content ?? "");
   const [absPath, setAbsPath] = useState<string | null>(null);
+  const [rotation, setRotation] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [showTools, setShowTools] = useState(false);
 
   useEffect(() => {
     if (!block.imagePath) return;
     resolveAssetPath(block.imagePath).then(setAbsPath).catch(console.error);
   }, [block.imagePath]);
+
+  const applyTool = async (fn: (s: string) => string) => {
+    const next = fn(block.content ?? "");
+    setDraft(next);
+    await onTextSave(block.id, next);
+  };
 
   return (
     <div
@@ -47,6 +115,59 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
         ✕
       </button>
 
+      {/* 工具条 */}
+      {block.kind === "text" && (
+        <div className="flex flex-wrap gap-1 px-4 pt-2 pl-7">
+          <button
+            onClick={() => setShowTools((v) => !v)}
+            className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300 hover:bg-neutral-700"
+            title="文本工具"
+          >
+            ⚙ 文本工具
+          </button>
+          {showTools &&
+            TEXT_TOOLS.map((t) => (
+              <button
+                key={t.label}
+                title={t.title}
+                onClick={() => applyTool(t.fn)}
+                className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300 hover:bg-emerald-800"
+              >
+                {t.label}
+              </button>
+            ))}
+          {isTable(block.content ?? "") && (
+            <span className="rounded bg-blue-900/50 px-1.5 py-0.5 text-[10px] text-blue-300">表格模式</span>
+          )}
+        </div>
+      )}
+      {block.kind === "image" && (
+        <div className="flex gap-1 px-4 pt-2 pl-7">
+          <button
+            onClick={() => setRotation((r) => (r + 90) % 360)}
+            className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300 hover:bg-neutral-700"
+            title="旋转 90°"
+          >
+            ⟳ 旋转
+          </button>
+          <button
+            onClick={() => setZoom((z) => Math.min(2, z + 0.25))}
+            className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300 hover:bg-neutral-700"
+            title="放大"
+          >
+            ＋
+          </button>
+          <button
+            onClick={() => setZoom((z) => Math.max(0.25, z - 0.25))}
+            className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300 hover:bg-neutral-700"
+            title="缩小"
+          >
+            －
+          </button>
+          <span className="text-[10px] leading-5 text-neutral-600">{rotation}° ×{zoom}</span>
+        </div>
+      )}
+
       <div className="px-4 py-3 pl-7">
         {block.kind === "text" && (
           editing ? (
@@ -55,10 +176,15 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onBlur={async () => {
-                await onTextSave(draft);
+                await onTextSave(block.id, draft);
                 setEditing(false);
               }}
               className="min-h-24 w-full resize-y rounded bg-neutral-800 p-2 text-sm outline-none"
+            />
+          ) : isTable(block.content ?? "") ? (
+            <TableView
+              content={block.content ?? ""}
+              onSave={(c) => onTextSave(block.id, c)}
             />
           ) : (
             <p
@@ -71,7 +197,14 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
         )}
 
         {block.kind === "image" && absPath && (
-          <img src={convertFileSrc(absPath)} alt="" className="max-h-80 max-w-full rounded" />
+          <div className="flex justify-center overflow-hidden py-1">
+            <img
+              src={convertFileSrc(absPath)}
+              alt=""
+              className="max-w-full rounded transition"
+              style={{ transform: `rotate(${rotation}deg) scale(${zoom})`, maxHeight: `${320 * zoom}px` }}
+            />
+          </div>
         )}
 
         {block.kind === "delimiter" && <hr className="border-dashed border-neutral-600" />}

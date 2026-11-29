@@ -35,6 +35,8 @@ export const listBlocks = (pageId: string) =>
   invoke<Block[]>("list_blocks", { pageId });
 export const insertDelimiter = (pageId: string, position?: number) =>
   invoke<Block>("insert_delimiter", { pageId, position });
+export const insertTextBlock = (pageId: string, content: string) =>
+  invoke<Block>("insert_text_block", { pageId, content });
 export const updateBlockText = (blockId: string, content: string) =>
   invoke<void>("update_block_text", { blockId, content });
 export const deleteBlock = (blockId: string) =>

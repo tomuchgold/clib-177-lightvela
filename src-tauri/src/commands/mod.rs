@@ -23,6 +23,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         compose_cmd::delete_page,
         compose_cmd::list_blocks,
         compose_cmd::insert_delimiter,
+        compose_cmd::insert_text_block,
         compose_cmd::update_block_text,
         compose_cmd::delete_block,
         compose_cmd::reorder_blocks,
