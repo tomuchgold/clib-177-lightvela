@@ -5,14 +5,17 @@ import ComposeView from "@/features/compose/ComposeView";
 import ExportBar from "@/features/export/ExportBar";
 import CaptureFeed from "@/features/capture/CaptureFeed";
 import AboutModal from "@/features/settings/AboutModal";
+import SettingsView from "@/features/settings/SettingsView";
+import SearchModal from "@/features/search/SearchModal";
 import type { Page } from "@/shared/types";
 import { createPage, listPages } from "@/shared/api";
 
-type Tab = "compose" | "library";
+type Tab = "compose" | "library" | "settings";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("compose");
   const [showAbout, setShowAbout] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const [pages, setPages] = useState<Page[]>([]);
   const [activePageId, setActivePageId] = useState<string | null>(null);
   const [captureDot, setCaptureDot] = useState(false);
@@ -34,7 +37,14 @@ export default function App() {
       window.dispatchEvent(new CustomEvent("clipcraft:refresh-library"));
       setCaptureDot(true);
     });
-    return () => { un.then((f) => f()); };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setShowSearch(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => { un.then((f) => f()); window.removeEventListener("keydown", onKey); };
   }, []);
 
   const handleNewPage = async () => {
@@ -58,16 +68,23 @@ export default function App() {
           </span>
         )}
         <nav className="flex gap-1">
-          {(["compose", "library"] as Tab[]).map((t) => (
+          {(["compose", "library", "settings"] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
               className={`rounded px-3 py-1 text-xs ${tab === t ? "bg-emerald-600 text-white" : "text-neutral-400 hover:bg-neutral-800"}`}
             >
-              {t === "compose" ? "文档" : "素材库"}
+              {t === "compose" ? "文档" : t === "library" ? "素材库" : "设置"}
             </button>
           ))}
         </nav>
+        <button
+          onClick={() => setShowSearch(true)}
+          className="rounded px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-800"
+          title="全局搜索（Ctrl+K）"
+        >
+          🔍 搜索
+        </button>
         <div className="flex-1" />
         {tab === "compose" && (
           <ExportBar pageId={activePageId} />
@@ -81,6 +98,7 @@ export default function App() {
         </button>
       </header>
       {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
+      {showSearch && <SearchModal onClose={() => setShowSearch(false)} onGotoPage={(id) => { setActivePageId(id); setTab("compose"); }} />}
 
       <div className="flex min-h-0 flex-1">
         {tab === "compose" ? (
@@ -91,6 +109,8 @@ export default function App() {
             onNewPage={handleNewPage}
             onPagesChanged={refreshPages}
           />
+        ) : tab === "settings" ? (
+          <SettingsView />
         ) : (
           <LibraryPanel activePageId={activePageId} onGotoCompose={() => setTab("compose")} />
         )}

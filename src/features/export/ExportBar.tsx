@@ -1,5 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
-import { copyPageToClipboard, exportPageHtml, exportPagePdf } from "@/shared/api";
+import { copyPageToClipboard, exportPageHtml, exportPagePdf, exportPageSlides } from "@/shared/api";
 
 interface Props {
   pageId: string | null;
@@ -8,6 +8,7 @@ interface Props {
 declare global {
   interface Window {
     __clipcraftActivePageId?: string | null;
+    __clipcraftActiveBlockSort?: number | null;
   }
 }
 
@@ -29,6 +30,12 @@ export default function ExportBar({ pageId }: Props) {
     if (!pageId) return;
     // 打开打印视图窗口，自动唤起系统打印对话框，选择「另存为 PDF」
     await exportPagePdf(pageId, "unused");
+  };
+
+  const doExportSlides = async () => {
+    if (!pageId) return;
+    await exportPageSlides(pageId, `${pageId}-slides.html`);
+    alert("已导出幻灯片 HTML 到应用数据目录 exports/（打印视图同目录）。用浏览器打开即可放映：←→ 翻页。");
   };
 
   return (
@@ -55,6 +62,13 @@ export default function ExportBar({ pageId }: Props) {
         title="打开打印视图，在系统打印对话框选择「另存为 PDF」"
       >
         导出 PDF
+      </button>
+      <button
+        onClick={doExportSlides}
+        className="rounded border border-amber-700 bg-amber-700/30 px-3 py-1 text-xs text-amber-300 hover:bg-amber-700/50"
+        title="导出为 reveal.js 幻灯片 HTML：每个块 = 一张幻灯片，浏览器全屏放映（←→ 翻页）"
+      >
+        导出幻灯片
       </button>
     </div>
   );

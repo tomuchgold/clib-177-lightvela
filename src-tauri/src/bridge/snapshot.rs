@@ -10,9 +10,10 @@ pub async fn insert_library_item_to_page(
     db: &Db,
     library_item_id: &str,
     page_id: &str,
+    position: Option<i64>,
 ) -> AppResult<repo::page_repo::Block> {
     let lib = repo::library_repo::get(&db.pool, library_item_id).await?;
-    make_block(db, page_id, &lib.kind, lib.text_content.as_deref(), lib.image_path.as_deref(), lib.title.as_deref(), Some(&lib.id), Some(&lib.item_id)).await
+    make_block(db, page_id, &lib.kind, lib.text_content.as_deref(), lib.image_path.as_deref(), lib.title.as_deref(), Some(&lib.id), Some(&lib.item_id), position).await
 }
 
 /// 直接从捕获流水插入（未经收藏）
@@ -20,12 +21,14 @@ pub async fn insert_clipboard_item_to_page(
     db: &Db,
     clipboard_item_id: &str,
     page_id: &str,
+    position: Option<i64>,
 ) -> AppResult<repo::page_repo::Block> {
     let item = repo::clipboard_item_repo::get(&db.pool, clipboard_item_id).await?;
-    make_block(db, page_id, &item.kind, item.text_content.as_deref(), item.image_path.as_deref(), None, None, Some(&item.id)).await
+    make_block(db, page_id, &item.kind, item.text_content.as_deref(), item.image_path.as_deref(), None, None, Some(&item.id), position).await
 }
 
 /// 快照复制核心：图片文件复制到 blocks_assets，文本直接复制字符串
+/// position = Some(n) 时插到第 n 块之前（其余块顺次后移）；None 追加到末尾
 #[allow(clippy::too_many_arguments)]
 async fn make_block(
     db: &Db,
@@ -36,9 +39,20 @@ async fn make_block(
     title: Option<&str>,
     library_item_id: Option<&str>,
     clipboard_item_id: Option<&str>,
+    position: Option<i64>,
 ) -> AppResult<repo::page_repo::Block> {
     let pool: &SqlitePool = &db.pool;
-    let sort = repo::page_repo::next_block_sort(pool, page_id).await?;
+    let sort = match position {
+        Some(pos) => {
+            sqlx::query("UPDATE blocks SET sort_order = sort_order + 1 WHERE page_id = ? AND sort_order >= ?")
+                .bind(page_id)
+                .bind(pos)
+                .execute(pool)
+                .await?;
+            pos
+        }
+        None => repo::page_repo::next_block_sort(pool, page_id).await?,
+    };
     let block = match kind {
         "text" => {
             crate::compose::service::insert_block(

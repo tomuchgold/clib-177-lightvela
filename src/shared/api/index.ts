@@ -45,17 +45,18 @@ export const updateBlockTransform = (blockId: string, rotation: number, scale: n
   invoke<void>("update_block_transform", { blockId, rotation, scale });
 export const reorderBlocks = (pageId: string, blockIds: string[]) =>
   invoke<void>("reorder_blocks", { pageId, blockIds });
-
 // bridge
 export const insertItemToPage = (args: {
   libraryItemId?: string;
   clipboardItemId?: string;
   pageId: string;
+  position?: number;
 }) =>
   invoke<Block>("insert_item_to_page", {
     libraryItemId: args.libraryItemId ?? null,
     clipboardItemId: args.clipboardItemId ?? null,
     pageId: args.pageId,
+    position: args.position ?? null,
   });
 export const resolveAssetPath = (relPath: string) =>
   invoke<string>("resolve_asset_path", { relPath });
@@ -65,6 +66,14 @@ export const exportPageHtml = (pageId: string, outPath: string) =>
   invoke<string>("export_page_html", { pageId, outPath });
 export const exportPagePdf = (pageId: string, outPath: string) =>
   invoke<string>("export_page_pdf", { pageId, outPath });
+export const exportPageSlides = (pageId: string, outPath: string) =>
+  invoke<string>("export_page_slides", { pageId, outPath });
+export const searchAll = (query: string) =>
+  invoke<{ pages: { blockId: string; pageId: string; pageTitle: string; snippet: string }[]; library: { id: string; label: string; kind: string }[] }>("search_all", { query });
+export const pasteClipboardItem = (itemId: string) =>
+  invoke<string>("paste_clipboard_item", { itemId });
+export const updateLibraryTags = (id: string, tags: string) =>
+  invoke<void>("update_library_tags", { id, tags });
 
 // settings
 export const getSetting = (key: string) =>

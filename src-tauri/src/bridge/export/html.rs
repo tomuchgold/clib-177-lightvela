@@ -62,34 +62,91 @@ fn escape_html(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// Markdown 子集渲染（0.3 富文本）：# 标题、**粗体**、`行内代码`，逐行处理
+fn close_lists(out: &mut String, ul: bool, ol: bool) {
+    if ul { out.push_str("</ul>"); }
+    if ol { out.push_str("</ol>"); }
+}
+
+/// Markdown 子集渲染（0.4）：# 标题、**粗体**、`行内代码`、- / 1. 列表、> 引用、[文字](url) 链接
 pub fn render_markdown_lite(text: &str) -> String {
-    text.lines()
-        .map(|line| {
-            let esc = escape_html(line);
-            if let Some(h) = esc.strip_prefix("# ") {
-                format!("<h2>{h}</h2>")
-            } else if let Some(h) = esc.strip_prefix("## ") {
-                format!("<h3>{h}</h3>")
-            } else if let Some(h) = esc.strip_prefix("### ") {
-                format!("<h4>{h}</h4>")
-            } else if esc.trim() == "```" {
-                String::new() // 代码围栏行本身不输出
-            } else {
-                render_inline(&esc)
+    let mut out = String::new();
+    let mut in_ul = false;
+    let mut in_ol = false;
+    for line in text.lines() {
+        let esc = escape_html(line);
+        let trimmed = esc.trim();
+        // 无序列表
+        if let Some(rest) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
+            if !in_ul { close_lists(&mut out, in_ul, in_ol); in_ol = false; out.push_str("<ul>"); in_ul = true; }
+            out.push_str(&format!("<li>{}</li>", render_inline(rest)));
+            continue;
+        }
+        if line.trim_start().starts_with("> ") {
+            close_lists(&mut out, in_ul, in_ol); in_ul = false; in_ol = false;
+            let inner = escape_html(line.trim_start().trim_start_matches("> "));
+            out.push_str(&format!("<blockquote>{}</blockquote>", render_inline(&inner)));
+            continue;
+        }
+        // 有序列表（1. 2. …）
+        let mut ol_rest: Option<&str> = None;
+        if let Some(idx) = trimmed.find(". ") {
+            let (num, rest) = (&trimmed[..idx], &trimmed[idx + 2..]);
+            if !num.is_empty() && num.chars().all(|c| c.is_ascii_digit()) {
+                ol_rest = Some(rest);
             }
-        })
-        .collect::<Vec<_>>()
-        .join("<br/>")
+        }
+        if let Some(rest) = ol_rest {
+            if !in_ol { close_lists(&mut out, in_ul, in_ol); in_ul = false; out.push_str("<ol>"); in_ol = true; }
+            out.push_str(&format!("<li>{}</li>", render_inline(rest)));
+            continue;
+        }
+        close_lists(&mut out, in_ul, in_ol); in_ul = false; in_ol = false;
+        // 标题/空行/普通行
+        if let Some(h) = esc.strip_prefix("# ") {
+            out.push_str(&format!("<h2>{}</h2>", render_inline(h)));
+        } else if let Some(h) = esc.strip_prefix("## ") {
+            out.push_str(&format!("<h3>{}</h3>", render_inline(h)));
+        } else if let Some(h) = esc.strip_prefix("### ") {
+            out.push_str(&format!("<h4>{}</h4>", render_inline(h)));
+        } else if trimmed == "```" {
+            // 代码围栏行本身不输出
+        } else {
+            out.push_str(&render_inline(&esc));
+            out.push_str("<br/>");
+        }
+    }
+    close_lists(&mut out, in_ul, in_ol);
+    out
 }
 
 fn render_inline(s: &str) -> String {
-    // **bold** 与 `code`（先 code 后 bold，避免嵌套干扰）
+    // 链接 [text](url)（先于 code/bold，避免嵌套干扰）
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(pos) = rest.find('[') {
+        out.push_str(&render_code_bold(&rest[..pos]));
+        if let Some(mid) = rest[pos..].find("](") {
+            let label = &rest[pos + 1..pos + mid];
+            if let Some(end) = rest[pos + mid + 2..].find(')') {
+                let url = &rest[pos + mid + 2..pos + mid + 2 + end];
+                out.push_str(&format!("<a href=\"{url}\" target=\"_blank\">{}</a>", render_code_bold(label)));
+                rest = &rest[pos + mid + 3 + end..];
+                continue;
+            }
+        }
+        out.push('[');
+        rest = &rest[pos + 1..];
+    }
+    out.push_str(&render_code_bold(rest));
+    out
+}
+
+fn render_code_bold(s: &str) -> String {
+    // `code` 与 **bold**
     let mut out = String::new();
     let mut rest = s;
     while let Some(pos) = rest.find('`') {
-        let before = &rest[..pos];
-        out.push_str(&render_bold(before));
+        out.push_str(&render_bold(&rest[..pos]));
         if let Some(end) = rest[pos + 1..].find('`') {
             out.push_str(&format!("<code>{}</code>", &rest[pos + 1..pos + 1 + end]));
             rest = &rest[pos + 2 + end..];
@@ -152,6 +209,11 @@ const TEMPLATE: &str = r#"<!DOCTYPE html>
 /// 便捷入口：导出 HTML
 pub async fn export_html(db: &Db, page_id: &str, out_path: &Path) -> AppResult<()> {
     HtmlExporter.export(db, page_id, out_path).await
+}
+
+/// 供其他导出器（幻灯片等）复用的 HTML 转义
+pub fn escape_html_pub(s: &str) -> String {
+    escape_html(s)
 }
 
 #[allow(unused)]

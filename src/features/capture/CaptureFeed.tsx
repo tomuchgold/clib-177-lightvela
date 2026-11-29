@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import type { ClipboardItem } from "@/shared/types";
-import { captureStatus, clearClipboardItem, getClipboardItems, insertItemToPage, saveClipboardItemToLibrary } from "@/shared/api";
+import { captureStatus, clearClipboardItem, getClipboardItems, insertItemToPage, pasteClipboardItem, saveClipboardItemToLibrary } from "@/shared/api";
 import { resolveAssetPath } from "@/shared/api";
 import { convertFileSrc } from "@tauri-apps/api/core";
 
@@ -65,11 +65,23 @@ export default function CaptureFeed() {
               <button
                 onClick={async () => {
                   if (!window.__clipcraftActivePageId) return;
-                  await insertItemToPage({ clipboardItemId: it.id, pageId: window.__clipcraftActivePageId! });
+                  await insertItemToPage({
+                    clipboardItemId: it.id,
+                    pageId: window.__clipcraftActivePageId!,
+                    position: window.__clipcraftActiveBlockSort ?? undefined,
+                  });
                 }}
                 className="text-[10px] text-emerald-400 hover:underline"
+                title={window.__clipcraftActiveBlockSort != null ? "插到选中块之前" : "追加到页面末尾"}
               >
                 插入
+              </button>
+              <button
+                onClick={async () => { await pasteClipboardItem(it.id); refresh(); }}
+                className="text-[10px] text-sky-400 hover:underline"
+                title="写回剪贴板并粘贴到上一个应用（本窗口会先隐藏）"
+              >
+                粘贴
               </button>
               <button
                 onClick={async () => {

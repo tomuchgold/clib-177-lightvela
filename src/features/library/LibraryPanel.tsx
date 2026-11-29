@@ -8,6 +8,7 @@ import {
   resolveAssetPath,
   saveCurrentClipboardToLibrary,
   toggleLibraryPin,
+  updateLibraryTags,
 } from "@/shared/api";
 
 /// 素材库图片缩略图（asset 协议直读 appdata 文件；优先 images/thumbs/ 缩略图，失败回退原图）
@@ -39,11 +40,24 @@ interface Props {
 export default function LibraryPanel({ activePageId, onGotoCompose }: Props) {
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [query, setQuery] = useState("");
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    setItems(await listLibrary(query));
-  }, [query]);
+    let list = await listLibrary(query);
+    if (tagFilter) {
+      list = list.filter((it) => (it.tags ?? "").split(",").map((t) => t.trim()).includes(tagFilter));
+    }
+    setItems(list);
+    // 汇总所有标签供筛选
+    const tags = new Set<string>();
+    for (const it of await listLibrary("")) {
+      (it.tags ?? "").split(",").forEach((t) => t.trim() && tags.add(t.trim()));
+    }
+    setAllTags([...tags]);
+  }, [query, tagFilter]);
+
+  const [allTags, setAllTags] = useState<string[]>([]);
 
   useEffect(() => { refresh().catch(console.error); }, [refresh]);
   useEffect(() => {
@@ -54,10 +68,19 @@ export default function LibraryPanel({ activePageId, onGotoCompose }: Props) {
 
   const insert = async (item: LibraryItem) => {
     if (!activePageId) { setToast("请先创建并选择一个页面"); return; }
-    await insertItemToPage({ libraryItemId: item.id, pageId: activePageId });
+    await insertItemToPage({
+      libraryItemId: item.id,
+      pageId: activePageId,
+      position: window.__clipcraftActiveBlockSort ?? undefined,
+    });
     setToast("已插入页面");
     onGotoCompose();
     window.dispatchEvent(new CustomEvent("clipcraft:blocks-changed", { detail: activePageId }));
+  };
+
+  const setTags = async (item: LibraryItem, tags: string) => {
+    await updateLibraryTags(item.id, tags);
+    refresh();
   };
 
   return (
@@ -81,6 +104,26 @@ export default function LibraryPanel({ activePageId, onGotoCompose }: Props) {
             ⤓ 收藏当前剪贴板
           </button>
         </div>
+
+        {allTags.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            <button
+              onClick={() => setTagFilter(null)}
+              className={`rounded px-2 py-0.5 text-[10px] ${tagFilter === null ? "bg-emerald-700 text-white" : "bg-neutral-800 text-neutral-400 hover:bg-neutral-700"}`}
+            >
+              全部
+            </button>
+            {allTags.map((t) => (
+              <button
+                key={t}
+                onClick={() => setTagFilter(tagFilter === t ? null : t)}
+                className={`rounded px-2 py-0.5 text-[10px] ${tagFilter === t ? "bg-sky-700 text-white" : "bg-neutral-800 text-sky-300 hover:bg-neutral-700"}`}
+              >
+                #{t}
+              </button>
+            ))}
+          </div>
+        )}
 
         {toast && <div className="rounded bg-emerald-900/60 px-3 py-2 text-xs">{toast}</div>}
 
@@ -107,6 +150,27 @@ export default function LibraryPanel({ activePageId, onGotoCompose }: Props) {
                 ) : (
                   <LibraryImageThumb relPath={it.imagePath} />
                 )}
+                {/* 标签行：点击 # 标签筛选；铅笔改标签 */}
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  {(it.tags ?? "").split(",").filter((t) => t.trim()).map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setTagFilter(t.trim())}
+                      className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-sky-300 hover:bg-neutral-700"
+                    >
+                      #{t.trim()}
+                    </button>
+                  ))}
+                  <input
+                    defaultValue={it.tags ?? ""}
+                    placeholder="加标签，逗号分隔"
+                    onBlur={(e) => {
+                      if (e.target.value !== (it.tags ?? "")) setTags(it, e.target.value);
+                    }}
+                    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                    className="w-40 rounded border border-neutral-800 bg-neutral-900 px-1.5 py-0.5 text-[10px] outline-none focus:border-sky-600"
+                  />
+                </div>
               </div>
               <div className="flex flex-col gap-1 opacity-0 transition group-hover:opacity-100">
                 <button onClick={() => insert(it)} className="rounded bg-emerald-700 px-2 py-0.5 text-xs hover:bg-emerald-600">

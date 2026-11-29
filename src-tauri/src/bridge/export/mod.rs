@@ -1,5 +1,6 @@
 pub mod html;
 pub mod pdf;
+pub mod slides;
 
 use crate::db::error::AppResult;
 use async_trait::async_trait;

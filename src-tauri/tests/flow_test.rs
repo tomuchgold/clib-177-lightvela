@@ -32,7 +32,7 @@ async fn full_flow_snapshot_and_export() {
     clipcraft_lib::db::repo::clipboard_item_repo::insert(&db.pool, &item)
         .await
         .expect("insert item");
-    let block = clipcraft_lib::bridge::insert_clipboard_item_to_page(&db, "it1", &page.id)
+    let block = clipcraft_lib::bridge::insert_clipboard_item_to_page(&db, "it1", &page.id, None)
         .await
         .expect("insert to page");
     assert_eq!(block.kind, "text");
@@ -65,6 +65,19 @@ async fn full_flow_snapshot_and_export() {
     assert!(md.contains("<h2>标题</h2>"));
     assert!(md.contains("<strong>粗体</strong>"));
     assert!(md.contains("<code>代码</code>"));
+
+    // 幻灯片导出：reveal.js 模板 + 列表渲染
+    let slides = clipcraft_lib::bridge::export::html::render_markdown_lite("- 甲\n- 乙\n1. 一\n2. 二\n> 引用");
+    assert!(slides.contains("<ul>"), "缺 ul");
+    assert!(slides.contains("<ol>"), "缺 ol");
+    assert!(slides.contains("<blockquote>引用</blockquote>"), "缺引用");
+    let slides_path = dir.join("slides.html");
+    clipcraft_lib::bridge::export::slides::export_slides(&db, &page.id, &slides_path)
+        .await
+        .expect("slides export");
+    let slides_html = std::fs::read_to_string(&slides_path).expect("read slides");
+    assert!(slides_html.contains("Reveal.initialize"), "缺 reveal 初始化");
+    assert!(slides_html.contains("<section"), "缺幻灯片 section");
 
     // 素材软删不影响页面
     clipcraft_lib::db::repo::library_repo::soft_delete(&db.pool, "whatever").await.ok();

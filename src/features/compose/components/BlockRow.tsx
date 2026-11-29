@@ -125,9 +125,14 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
     });
   };
 
+  // 记录当前块位置：捕获面板"插入"会插到该块之前（点空白处/页面底部则追加末尾）
+  const markActive = () => { window.__clipcraftActiveBlockSort = block.sortOrder; };
+
   return (
     <div
       ref={setNodeRef}
+      onMouseDown={markActive}
+      onFocusCapture={markActive}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`group relative my-2 rounded-lg border border-neutral-800 bg-neutral-900/60 ${isDragging ? "opacity-50" : ""}`}
     >

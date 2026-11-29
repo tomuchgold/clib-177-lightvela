@@ -10,6 +10,16 @@ use super::{filter, ClipContent};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(800);
 
+/// 读取 settings 表的捕获开关（每次轮询都查，开销 <0.1ms；值缺失=开启）
+async fn capture_enabled(pool: &SqlitePool) -> bool {
+    let row: Option<(String,)> = sqlx::query_as("SELECT value FROM settings WHERE key = 'capture_enabled'")
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten();
+    row.map(|r| r.0 != "0").unwrap_or(true)
+}
+
 /// 轮询系统剪贴板。capture 不知道 pages/library 的存在，只写 clipboard_items。
 pub fn run(db: Db, notify_tx: Sender<String>) {
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -38,6 +48,9 @@ pub fn run(db: Db, notify_tx: Sender<String>) {
 
     loop {
         std::thread::sleep(POLL_INTERVAL);
+        if !rt.block_on(capture_enabled(&pool)) {
+            continue; // 设置页里关掉了捕获
+        }
         let content = match super::read_from(&mut clip) {
             Ok(c) => c,
             Err(e) => {

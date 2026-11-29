@@ -29,6 +29,22 @@ pub async fn save_clipboard_item_to_library(
     Ok(item)
 }
 
+/// 更新素材标签（逗号分隔字符串，空串=清空）
+#[tauri::command]
+pub async fn update_library_tags(
+    db: State<'_, Db>,
+    id: String,
+    tags: String,
+) -> AppResult<()> {
+    sqlx::query("UPDATE library_items SET tags = ?, updated_at = ? WHERE id = ?")
+        .bind(if tags.trim().is_empty() { None } else { Some(tags.trim().to_string()) })
+        .bind(Db::now())
+        .bind(&id)
+        .execute(&db.pool)
+        .await?;
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn toggle_library_pin(db: State<'_, Db>, id: String) -> AppResult<bool> {
     library::toggle_pin(&db.pool, &id).await
