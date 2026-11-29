@@ -19,6 +19,16 @@ pub fn run(db: Db, notify_tx: Sender<String>) {
     let pool = db.pool.clone();
     let data_dir = db.data_dir.clone();
 
+    // 复用同一个剪贴板句柄，避免每 0.8s OpenClipboard 抢锁
+    let mut clip = match arboard::Clipboard::new() {
+        Ok(c) => c,
+        Err(e) => {
+            log::warn!("clipboard init failed, capture disabled: {e}");
+            crate::capture::status::set_error(Some(format!("init: {e}")));
+            return;
+        }
+    };
+
     let mut last_hash: Option<String> = None;
     rt.block_on(async {
         if let Ok(items) = repo::clipboard_item_repo::list_recent(&pool, 1).await {
@@ -28,7 +38,7 @@ pub fn run(db: Db, notify_tx: Sender<String>) {
 
     loop {
         std::thread::sleep(POLL_INTERVAL);
-        let content = match super::read_clipboard() {
+        let content = match super::read_from(&mut clip) {
             Ok(c) => c,
             Err(e) => {
                 // 空剪贴板是常态，只记录非"empty"错误
@@ -85,7 +95,7 @@ async fn handle_content(
             repo::clipboard_item_repo::insert(pool, &item).await?;
             Ok(Some((hash, "text".to_string())))
         }
-        ClipContent::Image { png, width, height } => {
+        ClipContent::Image { png, .. } => {
             if !filter::accept_image(png.len()) {
                 return Ok(None);
             }
@@ -95,8 +105,7 @@ async fn handle_content(
             {
                 return Ok(None);
             }
-            let rel = format!("images/{}.png", Db::new_id());
-            std::fs::write(data_dir.join(&rel), &png)?;
+            let (rel, _thumb) = crate::capture::persist_image(data_dir, &png)?;
             let item = repo::clipboard_item_repo::ClipboardItem {
                 id: Db::new_id(),
                 kind: "image".into(),
@@ -109,7 +118,6 @@ async fn handle_content(
                 created_at: Db::now(),
             };
             repo::clipboard_item_repo::insert(pool, &item).await?;
-            let _ = (width, height);
             Ok(Some((hash, "image".to_string())))
         }
     }

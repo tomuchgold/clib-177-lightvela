@@ -41,6 +41,19 @@ pub fn run() {
             std::thread::spawn(move || {
                 while let Ok(kind) = rx.recv() {
                     let _ = handle.emit("clip-captured", kind);
+                    // 捕获到新内容 → 重建托盘"最近剪贴板"菜单
+                    let db = handle.state::<Db>();
+                    if let Ok(items) = tauri::async_runtime::block_on(async {
+                        crate::db::repo::clipboard_item_repo::list_recent(&db.inner().pool, 5).await
+                    }) {
+                        crate::platform::tray::update_recent(
+                            &handle,
+                            items
+                                .into_iter()
+                                .map(|i| (i.id, i.kind, i.text_content))
+                                .collect(),
+                        );
+                    }
                 }
             });
 

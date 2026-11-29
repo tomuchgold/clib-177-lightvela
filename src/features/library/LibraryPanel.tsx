@@ -10,18 +10,22 @@ import {
   toggleLibraryPin,
 } from "@/shared/api";
 
-/// 素材库图片缩略图（asset 协议直读 appdata 文件）
+/// 素材库图片缩略图（asset 协议直读 appdata 文件；优先 images/thumbs/ 缩略图，失败回退原图）
 function LibraryImageThumb({ relPath }: { relPath: string | null }) {
-  const [src, setSrc] = useState<string | null>(null);
+  const [abs, setAbs] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!relPath) return;
-    resolveAssetPath(relPath).then(setSrc).catch(console.error);
+    setFailed(false);
+    resolveAssetPath(relPath).then(setAbs).catch(console.error);
   }, [relPath]);
-  if (!src) return <p className="mt-1 text-xs text-neutral-500">加载缩略图…</p>;
+  if (!abs) return <p className="mt-1 text-xs text-neutral-500">加载缩略图…</p>;
+  const thumbSrc = failed ? convertFileSrc(abs) : convertFileSrc(abs.replace(/images\//, "images/thumbs/"));
   return (
     <img
-      src={convertFileSrc(src)}
+      src={thumbSrc}
       alt=""
+      onError={() => setFailed(true)}
       className="mt-1 max-h-32 max-w-full rounded border border-neutral-800 object-contain"
     />
   );

@@ -2,12 +2,44 @@ pub mod filter;
 pub mod poller;
 
 use arboard::Clipboard;
+use std::path::Path;
 use std::sync::mpsc;
+
+/// 持久化图片：原图 + 缩略图（前端列表用缩略图，点击看原图）
+/// 返回 (原图相对路径, 缩略图相对路径)
+pub fn persist_image(data_dir: &Path, png: &[u8]) -> std::io::Result<(String, String)> {
+    let id = crate::db::Db::new_id();
+    let rel = format!("images/{id}.png");
+    std::fs::write(data_dir.join(&rel), png)?;
+
+    let thumbs_dir = data_dir.join("images/thumbs");
+    std::fs::create_dir_all(&thumbs_dir)?;
+    let thumb_rel = format!("images/thumbs/{id}.png");
+
+    // 生成最大边 320px 的缩略图；失败则回退复制原图
+    let thumb = image::load_from_memory(png).ok().and_then(|img| {
+        let mut buf = std::io::Cursor::new(Vec::new());
+        img.thumbnail(320, 320)
+            .write_to(&mut buf, image::ImageFormat::Png)
+            .ok()?;
+        Some(buf.into_inner())
+    });
+    match thumb {
+        Some(bytes) => std::fs::write(data_dir.join(&thumb_rel), bytes)?,
+        None => std::fs::write(data_dir.join(&thumb_rel), png)?,
+    }
+    Ok((rel, thumb_rel))
+}
 
 /// 从系统剪贴板读取当前内容（阻塞调用，勿在 async 上下文直接用）
 pub fn read_clipboard() -> Result<ClipContent, crate::db::error::AppError> {
     let mut clip =
         Clipboard::new().map_err(|e| crate::db::error::AppError::Clipboard(e.to_string()))?;
+    read_from(&mut clip)
+}
+
+/// 复用已有剪贴板句柄读取（poller 用，避免频繁 OpenClipboard 抢锁）
+pub fn read_from(clip: &mut Clipboard) -> Result<ClipContent, crate::db::error::AppError> {
     if let Ok(text) = clip.get_text() {
         if !text.trim().is_empty() {
             return Ok(ClipContent::Text(text));

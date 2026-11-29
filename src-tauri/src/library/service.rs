@@ -53,8 +53,7 @@ pub async fn capture_current_to_library(db: &Db) -> AppResult<repo::library_repo
     let (kind, text, image_rel) = match content {
         crate::capture::ClipContent::Text(t) => ("text".to_string(), Some(t), None),
         crate::capture::ClipContent::Image { png, .. } => {
-            let rel = format!("images/{}.png", Db::new_id());
-            std::fs::write(db.data_dir.join(&rel), &png)?;
+            let (rel, _thumb) = crate::capture::persist_image(&db.data_dir, &png)?;
             ("image".to_string(), None, Some(rel))
         }
     };

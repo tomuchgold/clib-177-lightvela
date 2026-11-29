@@ -6,13 +6,23 @@ import { resolveAssetPath } from "@/shared/api";
 import { convertFileSrc } from "@tauri-apps/api/core";
 
 function CaptureImageThumb({ relPath }: { relPath: string | null }) {
-  const [src, setSrc] = useState<string | null>(null);
+  const [abs, setAbs] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!relPath) return;
-    resolveAssetPath(relPath).then(setSrc).catch(console.error);
+    setFailed(false);
+    resolveAssetPath(relPath).then(setAbs).catch(console.error);
   }, [relPath]);
-  if (!src) return <span className="text-[10px] text-neutral-500">🖼 图片加载中…</span>;
-  return <img src={convertFileSrc(src)} alt="" className="max-h-20 max-w-full rounded border border-neutral-800" />;
+  if (!abs) return <span className="text-[10px] text-neutral-500">🖼 图片加载中…</span>;
+  const thumbSrc = failed ? convertFileSrc(abs) : convertFileSrc(abs.replace(/images\//, "images/thumbs/"));
+  return (
+    <img
+      src={thumbSrc}
+      alt=""
+      onError={() => setFailed(true)}
+      className="max-h-20 max-w-full rounded border border-neutral-800"
+    />
+  );
 }
 
 /// 右侧捕获流水：最新剪贴板内容，可直接插入页面
