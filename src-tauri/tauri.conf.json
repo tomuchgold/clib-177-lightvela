@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ClipCraft",
+  "productName": "ClipVela",
   "identifier": "com.clipcraft.app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
@@ -21,7 +21,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "ClipCraft",
+        "title": "ClipVela",
         "width": 1100,
         "height": 760,
         "minWidth": 780,
@@ -31,7 +31,7 @@
       },
       {
         "label": "quick-panel",
-        "title": "ClipCraft Capture",
+        "title": "ClipVela Capture",
         "width": 420,
         "height": 520,
         "visible": false,
@@ -43,7 +43,7 @@
     "trayIcon": {
       "id": "main-tray",
       "iconPath": "icons/icon.png",
-      "tooltip": "ClipCraft"
+      "tooltip": "ClipVela"
     }
   },
   "bundle": {

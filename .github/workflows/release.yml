@@ -55,8 +55,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "ClipCraft ${{ github.ref_name }}"
-          releaseBody: "跨平台剪贴板创作工具。Windows 下载 .msi/.exe，macOS 下载 .dmg（Apple Silicon 选 aarch64），Linux 下载 .deb/.AppImage。"
+          releaseName: "ClipVela ${{ github.ref_name }}"
+          releaseBody: "跨平台剪贴板创作工具（vela177）。Windows 下载 .msi/.exe，macOS 下载 .dmg（Apple Silicon 选 aarch64），Linux 下载 .deb/.AppImage。"
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

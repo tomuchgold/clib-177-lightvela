@@ -4,6 +4,7 @@ import LibraryPanel from "@/features/library/LibraryPanel";
 import ComposeView from "@/features/compose/ComposeView";
 import ExportBar from "@/features/export/ExportBar";
 import CaptureFeed from "@/features/capture/CaptureFeed";
+import AboutModal from "@/features/settings/AboutModal";
 import type { Page } from "@/shared/types";
 import { createPage, listPages } from "@/shared/api";
 
@@ -11,6 +12,7 @@ type Tab = "compose" | "library";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("compose");
+  const [showAbout, setShowAbout] = useState(false);
   const [pages, setPages] = useState<Page[]>([]);
   const [activePageId, setActivePageId] = useState<string | null>(null);
 
@@ -44,7 +46,7 @@ export default function App() {
   return (
     <div className="flex h-screen flex-col bg-neutral-950 text-neutral-100">
       <header className="flex items-center gap-3 border-b border-neutral-800 px-4 py-2">
-        <h1 className="text-sm font-bold tracking-wide text-emerald-400">ClipCraft</h1>
+        <h1 className="text-sm font-bold tracking-wide text-emerald-400">ClipVela</h1>
         <nav className="flex gap-1">
           {(["compose", "library"] as Tab[]).map((t) => (
             <button
@@ -60,7 +62,15 @@ export default function App() {
         {tab === "compose" && (
           <ExportBar pageId={activePageId} />
         )}
+        <button
+          onClick={() => setShowAbout(true)}
+          className="rounded px-2 py-1 text-xs text-neutral-400 hover:bg-neutral-800"
+          title="关于 ClipVela"
+        >
+          关于
+        </button>
       </header>
+      {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
 
       <div className="flex min-h-0 flex-1">
         {tab === "compose" ? (
