@@ -34,6 +34,8 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         bridge_cmd::export_page_html,
         bridge_cmd::export_page_pdf,
         settings_cmd::get_setting,
-        settings_cmd::set_setting
+        settings_cmd::set_setting,
+        settings_cmd::list_db_backups,
+        settings_cmd::restore_db_backup
     ]
 }

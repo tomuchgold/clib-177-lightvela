@@ -71,3 +71,9 @@ export const getSetting = (key: string) =>
   invoke<string | null>("get_setting", { key });
 export const setSetting = (key: string, value: string) =>
   invoke<void>("set_setting", { key, value });
+
+// backups
+export const listDbBackups = () =>
+  invoke<{ filename: string; size: number; modified: number }[]>("list_db_backups");
+export const restoreDbBackup = (filename: string) =>
+  invoke<string>("restore_db_backup", { filename });

@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Block } from "@/shared/types";
 import { resolveAssetPath, updateBlockTransform } from "@/shared/api";
 import { renderMarkdownLite } from "@/shared/md";
@@ -91,6 +91,38 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
     const next = fn(block.content ?? "");
     setDraft(next);
     await onTextSave(block.id, next);
+  };
+
+  const taRef = useRef<HTMLTextAreaElement | null>(null);
+  // 编辑态富文本按钮：给选中文本（或整个 draft）包裹 Markdown 语法
+  const wrap = async (before: string, after: string, linePrefix = "") => {
+    const ta = taRef.current;
+    if (!ta) return;
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    const cur = draft;
+    let next: string, caret: number;
+    if (s === e) {
+      // 无选中：整块处理（行前缀逐行加，包裹符加在首尾）
+      if (linePrefix) {
+        next = cur.split("\n").map((l) => (l.startsWith(linePrefix) ? l.slice(linePrefix.length) : linePrefix + l)).join("\n");
+      } else {
+        next = before + cur + after;
+      }
+      caret = next.length;
+    } else {
+      const sel = cur.slice(s, e);
+      const wrapped = linePrefix
+        ? sel.split("\n").map((l) => (l.startsWith(linePrefix) ? l.slice(linePrefix.length) : linePrefix + l)).join("\n")
+        : before + sel + after;
+      next = cur.slice(0, s) + wrapped + cur.slice(e);
+      caret = s + wrapped.length;
+    }
+    setDraft(next);
+    await onTextSave(block.id, next);
+    requestAnimationFrame(() => {
+      ta.focus();
+      ta.setSelectionRange(caret, caret);
+    });
   };
 
   return (
@@ -184,9 +216,29 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
       <div className="px-4 py-3 pl-7">
         {block.kind === "text" && (
           editing ? (
-            <textarea
-              autoFocus
-              value={draft}
+            <>
+              <div className="mb-1 flex flex-wrap gap-1">
+                {([
+                  { label: "B", t: "粗体 **…**", fn: () => wrap("**", "**") },
+                  { label: "`", t: "行内代码 `…`", fn: () => wrap("`", "`") },
+                  { label: "H1", t: "标题 #", fn: () => wrap("", "", "# ") },
+                  { label: "H2", t: "小标题 ##", fn: () => wrap("", "", "## ") },
+                  { label: "H3", t: "三级标题 ###", fn: () => wrap("", "", "### ") },
+                ]).map((b) => (
+                  <button
+                    key={b.label}
+                    onClick={b.fn}
+                    title={b.t}
+                    className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-200 hover:bg-emerald-800"
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                ref={taRef}
+                autoFocus
+                value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onBlur={async () => {
                 await onTextSave(block.id, draft);
@@ -194,6 +246,7 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
               }}
               className="min-h-24 w-full resize-y rounded bg-neutral-800 p-2 text-sm outline-none"
             />
+            </>
           ) : isTable(block.content ?? "") ? (
             <TableView
               content={block.content ?? ""}
