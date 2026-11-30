@@ -38,6 +38,8 @@ export default function SettingsView() {
         setIntervalMs(iv ? parseInt(iv, 10) : 800);
         const bd = await getSetting("backup_dir");
         setBackupDir(bd || "");
+        const th = await getSetting("theme");
+        if (th === "eye") setTheme("eye");
         try { setAutostart(await isEnabled()); } catch { /* 平台不支持则忽略 */ }
         setLoaded(true);
       } catch (e) {
@@ -65,6 +67,14 @@ export default function SettingsView() {
   const changeInterval = async (ms: number) => {
     setIntervalMs(ms);
     await setSetting("capture_interval", String(ms));
+  };
+
+  // 主题切换：立即生效（改 documentElement class）
+  const [theme, setTheme] = useState<"dark" | "eye">("dark");
+  const changeTheme = async (t: "dark" | "eye") => {
+    setTheme(t);
+    document.documentElement.classList.toggle("theme-eye", t === "eye");
+    await setSetting("theme", t);
   };
 
   const saveBackupDir = async () => {
@@ -104,6 +114,20 @@ export default function SettingsView() {
             >
               {autostart ? "已开启" : "未开启"}
             </button>
+          </label>
+          <label className="flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
+            <div>
+              <p className="text-sm text-neutral-100">主题</p>
+              <p className="text-[11px] text-neutral-500">护眼 = 豆沙绿暖色，长时间写作更舒适</p>
+            </div>
+            <select
+              value={theme}
+              onChange={(e) => changeTheme(e.target.value as "dark" | "eye")}
+              className="rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-200 outline-none"
+            >
+              <option value="dark">深色</option>
+              <option value="eye">护眼暖绿</option>
+            </select>
           </label>
           <label className="flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
             <div>

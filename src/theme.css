@@ -1,0 +1,45 @@
+/*
+ * ClipVela 护眼主题（豆沙绿暖色）
+ * 用法：document.documentElement.classList.add('theme-eye') 即生效；
+ * 移除该类回到默认深色。settings key: theme = "dark" | "eye"。
+ * 覆盖面：neutral 系背景/文字/边框 → 暖绿灰；emerald/red/sky 等功能色保留。
+ */
+
+/* 背景 */
+.theme-eye .bg-neutral-950 { background-color: #1a201a !important; }
+.theme-eye .bg-neutral-900 { background-color: #222a21 !important; }
+.theme-eye .bg-neutral-900\/60 { background-color: rgba(34, 42, 33, 0.72) !important; }
+.theme-eye .bg-neutral-900\/50 { background-color: rgba(34, 42, 33, 0.6) !important; }
+.theme-eye .bg-neutral-800 { background-color: #2d362b !important; }
+.theme-eye .bg-neutral-800\/60 { background-color: rgba(45, 54, 43, 0.7) !important; }
+.theme-eye .bg-neutral-700 { background-color: #3a4536 !important; }
+
+/* 文字 */
+.theme-eye .text-neutral-100 { color: #e8ecdc !important; }
+.theme-eye .text-neutral-200 { color: #d8dfc8 !important; }
+.theme-eye .text-neutral-300 { color: #bcc6a8 !important; }
+.theme-eye .text-neutral-400 { color: #9caa86 !important; }
+.theme-eye .text-neutral-500 { color: #83906f !important; }
+.theme-eye .text-neutral-600 { color: #6d7a5c !important; }
+.theme-eye .text-white { color: #eef2e2 !important; }
+
+/* 边框 */
+.theme-eye .border-neutral-800 { border-color: #35402f !important; }
+.theme-eye .border-neutral-700 { border-color: #404d39 !important; }
+.theme-eye .border-neutral-600 { border-color: #4d5c46 !important; }
+
+/* 护眼下把主操作绿调成暖绿，与整体协调 */
+.theme-eye .bg-emerald-700 { background-color: #5e8248 !important; }
+.theme-eye .bg-emerald-600 { background-color: #6c9153 !important; }
+.theme-eye .bg-emerald-800 { background-color: #47622f !important; }
+.theme-eye .bg-emerald-700\/30 { background-color: rgba(110, 145, 83, 0.25) !important; }
+.theme-eye .bg-emerald-700\/50 { background-color: rgba(110, 145, 83, 0.4) !important; }
+.theme-eye .text-emerald-400 { color: #a4c283 !important; }
+.theme-eye .text-emerald-300 { color: #b5cd97 !important; }
+.theme-eye .hover\:bg-emerald-600:hover { background-color: #7a9e5f !important; }
+.theme-eye .hover\:bg-emerald-700:hover { background-color: #6c9153 !important; }
+
+/* hover 变体（中性色） */
+.theme-eye .hover\:bg-neutral-800:hover { background-color: #39422f !important; }
+.theme-eye .hover\:bg-neutral-900:hover { background-color: #293224 !important; }
+.theme-eye .hover\:bg-neutral-700:hover { background-color: #45513d !important; }
