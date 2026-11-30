@@ -32,23 +32,8 @@ export default function ImageEditor({ block, onClose, onSaved }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      // 首选 asset 协议（与页面图片显示同一链路，真机已验证可用）；base64 作后备
-      let src = "";
-      try {
-        if (block.imagePath) {
-          src = convertFileSrc(await resolveAssetPath(block.imagePath));
-        } else {
-          src = await readBlockImageBase64(block.id);
-        }
-      } catch {
-        try {
-          src = await readBlockImageBase64(block.id);
-        } catch (e) {
-          if (!cancelled) { setLoadErr(String(e)); setBusy(false); }
-          return;
-        }
-      }
+    // 加载链：①asset 协议（与页面图片显示同链路）→ ②base64 命令 → ③显示具体错误
+    const loadVia = (src: string, label: string, next: (() => void) | null) => {
       const img = new Image();
       img.onload = () => {
         if (cancelled) return;
@@ -59,9 +44,37 @@ export default function ImageEditor({ block, onClose, onSaved }: Props) {
         setBusy(false);
       };
       img.onerror = () => {
-        if (!cancelled) { setLoadErr("图片加载失败（文件可能已被移动或损坏）"); setBusy(false); }
+        if (cancelled) return;
+        if (next) next();
+        else {
+          setLoadErr(`两种方式都加载失败（${label}）。块图片路径: ${block.imagePath ?? "(空)"}。可截图此提示反馈。`);
+          setBusy(false);
+        }
       };
       img.src = src;
+    };
+    (async () => {
+      if (block.imagePath) {
+        try {
+          const abs = await resolveAssetPath(block.imagePath);
+          loadVia(convertFileSrc(abs), "asset 协议", () =>
+            loadVia(convertFileSrc(abs) + "?t=" + Date.now(), "asset 协议(带时间戳)", () => {
+              setBusy(true);
+              readBlockImageBase64(block.id)
+                .then((d) => loadVia(d, "base64", null))
+                .catch((e) => { setLoadErr(`图片文件读取失败: ${e}，路径: ${block.imagePath}`); setBusy(false); });
+            }),
+          );
+          return;
+        } catch { /* 落到 base64 */ }
+      }
+      try {
+        const d = await readBlockImageBase64(block.id);
+        loadVia(d, "base64", null);
+      } catch (e) {
+        setLoadErr(`读取图片失败: ${e}（块图片路径: ${block.imagePath ?? "(空)"}）`);
+        setBusy(false);
+      }
     })();
     return () => { cancelled = true; };
   }, [block.id]);

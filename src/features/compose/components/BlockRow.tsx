@@ -296,16 +296,16 @@ export default function BlockRow({ block, onTextSave, onDelete, selected, onTogg
             />
           ) : (
             <p
-              onDoubleClick={() => setEditing(true)}
-              className="whitespace-pre-wrap break-words text-sm text-neutral-100"
-              title="双击编辑（支持 # 标题 **粗体** `代码`）"
+              onClick={() => setEditing(true)}
+              className="cursor-text whitespace-pre-wrap break-words text-sm text-neutral-100"
+              title="单击即可打字编辑（支持 # 标题 **粗体** `代码`）"
               dangerouslySetInnerHTML={
                 block.content
                   ? { __html: renderMarkdownLite(block.content) }
                   : undefined
               }
             >
-              {block.content ? undefined : <span className="text-neutral-500">（双击编辑文本）</span>}
+              {block.content ? undefined : <span className="text-neutral-500">（单击编辑文本）</span>}
             </p>
           )
         )}

@@ -119,7 +119,7 @@ export default function App() {
           {tab === "compose" && <ExportBar pageId={activePageId} />}
         </header>
 
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 overflow-hidden">
             {tab === "compose" ? (
               <ComposeView
                 pages={pages}
