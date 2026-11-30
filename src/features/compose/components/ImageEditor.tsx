@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { readBlockImageBase64, saveBlockImageEdit } from "@/shared/api";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { readBlockImageBase64, saveBlockImageEdit, resolveAssetPath } from "@/shared/api";
 import type { Block } from "@/shared/types";
 
 interface Props {
@@ -27,24 +28,42 @@ export default function ImageEditor({ block, onClose, onSaved }: Props) {
   const cropStart = useRef<{ x: number; y: number } | null>(null);
   const [cropRect, setCropRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
 
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+
   useEffect(() => {
+    let cancelled = false;
     (async () => {
+      // 首选 asset 协议（与页面图片显示同一链路，真机已验证可用）；base64 作后备
+      let src = "";
       try {
-        const dataUrl = await readBlockImageBase64(block.id);
-        const img = new Image();
-        img.onload = () => {
-          const cv = canvasRef.current!;
-          cv.width = img.naturalWidth;
-          cv.height = img.naturalHeight;
-          cv.getContext("2d")!.drawImage(img, 0, 0);
-          setBusy(false);
-        };
-        img.src = dataUrl;
-      } catch (e) {
-        alert(`读取图片失败: ${e}`);
-        onClose();
+        if (block.imagePath) {
+          src = convertFileSrc(await resolveAssetPath(block.imagePath));
+        } else {
+          src = await readBlockImageBase64(block.id);
+        }
+      } catch {
+        try {
+          src = await readBlockImageBase64(block.id);
+        } catch (e) {
+          if (!cancelled) { setLoadErr(String(e)); setBusy(false); }
+          return;
+        }
       }
+      const img = new Image();
+      img.onload = () => {
+        if (cancelled) return;
+        const cv = canvasRef.current!;
+        cv.width = img.naturalWidth;
+        cv.height = img.naturalHeight;
+        cv.getContext("2d")!.drawImage(img, 0, 0);
+        setBusy(false);
+      };
+      img.onerror = () => {
+        if (!cancelled) { setLoadErr("图片加载失败（文件可能已被移动或损坏）"); setBusy(false); }
+      };
+      img.src = src;
     })();
+    return () => { cancelled = true; };
   }, [block.id]);
 
   // 显示缩放：CSS 宽度限制
@@ -232,6 +251,11 @@ export default function ImageEditor({ block, onClose, onSaved }: Props) {
         <div ref={wrapRef} className="min-h-0 flex-1 overflow-auto rounded bg-neutral-800 p-2">
           {busy ? (
             <p className="p-8 text-center text-xs text-neutral-400">加载中…</p>
+          ) : loadErr ? (
+            <div className="p-8 text-center">
+              <p className="text-sm text-red-400">⚠ {loadErr}</p>
+              <button onClick={onClose} className="mt-3 rounded bg-neutral-700 px-3 py-1 text-xs text-neutral-200 hover:bg-neutral-600">关闭</button>
+            </div>
           ) : (
             <div className="relative" style={{ maxWidth: 820 }}>
               <canvas
