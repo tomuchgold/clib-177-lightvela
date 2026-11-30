@@ -41,6 +41,8 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         bridge_cmd::preview_page,
         bridge_cmd::export_page_markdown,
         bridge_cmd::move_page,
+        compose_cmd::merge_blocks,
+        compose_cmd::move_block_to_page,
         settings_cmd::get_setting,
         settings_cmd::set_setting,
         settings_cmd::list_db_backups,

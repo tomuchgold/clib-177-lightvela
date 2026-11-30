@@ -10,6 +10,10 @@ interface Props {
   block: Block;
   onTextSave: (blockId: string, content: string) => Promise<void>;
   onDelete: () => Promise<void>;
+  selected?: boolean;
+  onToggleSelect?: () => void;
+  otherPages?: { id: string; title: string }[];
+  onMoveToPage?: (pageId: string) => void;
 }
 
 // 文本工具：纯前端内存操作，改完一键写回
@@ -71,7 +75,7 @@ function TableView({ content, onSave }: { content: string; onSave: (c: string) =
   );
 }
 
-export default function BlockRow({ block, onTextSave, onDelete }: Props) {
+export default function BlockRow({ block, onTextSave, onDelete, selected, onToggleSelect, otherPages, onMoveToPage }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: block.id,
   });
@@ -134,8 +138,32 @@ export default function BlockRow({ block, onTextSave, onDelete }: Props) {
       onMouseDown={markActive}
       onFocusCapture={markActive}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`group relative my-2 rounded-lg border border-neutral-800 bg-neutral-900/60 ${isDragging ? "opacity-50" : ""}`}
+      className={`group relative my-2 rounded-lg border bg-neutral-900/60 ${selected ? "border-sky-500" : "border-neutral-800"} ${isDragging ? "opacity-50" : ""}`}
     >
+      {/* 勾选框（用于合并/批量操作） */}
+      {onToggleSelect && (
+        <input
+          type="checkbox"
+          checked={!!selected}
+          onChange={onToggleSelect}
+          className="absolute left-6 top-2 z-10 accent-sky-500 opacity-0 group-hover:opacity-100"
+          title="选中块（可多选合并）"
+        />
+      )}
+      {/* 移动到其他页面 */}
+      {otherPages && otherPages.length > 0 && onMoveToPage && (
+        <select
+          value=""
+          onChange={(e) => e.target.value && onMoveToPage(e.target.value)}
+          className="absolute right-8 top-2 z-10 cursor-pointer rounded bg-neutral-800 px-1 py-0.5 text-[10px] text-neutral-300 opacity-0 outline-none group-hover:opacity-100"
+          title="把此块移动到其他页面（追加到末尾）"
+        >
+          <option value="">移到页面…</option>
+          {otherPages.map((p) => (
+            <option key={p.id} value={p.id}>{p.title}</option>
+          ))}
+        </select>
+      )}
       {/* 拖拽把手 */}
       <button
         {...attributes}

@@ -93,6 +93,10 @@ export const exportPageMarkdown = (pageId: string, outPath: string) =>
   invoke<string>("export_page_markdown", { pageId, outPath });
 export const movePage = (id: string, delta: number) =>
   invoke<void>("move_page", { id, delta });
+export const mergeBlocks = (blockIds: string[]) =>
+  invoke<Block[]>("merge_blocks", { blockIds });
+export const moveBlockToPage = (blockId: string, targetPageId: string) =>
+  invoke<void>("move_block_to_page", { blockId, targetPageId });
 
 
 // settings
