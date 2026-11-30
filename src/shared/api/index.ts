@@ -89,6 +89,10 @@ export const batchUpdateTags = (ids: string[], tags: string) =>
   invoke<number>("batch_update_tags", { ids, tags });
 export const previewPage = (pageId: string) =>
   invoke<string>("preview_page", { pageId });
+export const exportPageMarkdown = (pageId: string, outPath: string) =>
+  invoke<string>("export_page_markdown", { pageId, outPath });
+export const movePage = (id: string, delta: number) =>
+  invoke<void>("move_page", { id, delta });
 
 
 // settings

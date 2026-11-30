@@ -8,9 +8,10 @@ interface Props {
   onNew: () => void;
   onRename: (id: string, title: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onMove: (id: string, delta: number) => Promise<void>;
 }
 
-export default function PageTabs({ pages, activePageId, onSelect, onNew, onRename, onDelete }: Props) {
+export default function PageTabs({ pages, activePageId, onSelect, onNew, onRename, onDelete, onMove }: Props) {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
 
@@ -42,6 +43,20 @@ export default function PageTabs({ pages, activePageId, onSelect, onNew, onRenam
               {p.title}
             </button>
           )}
+          <button
+            onClick={() => onMove(p.id, -1)}
+            className="hidden text-neutral-500 hover:text-sky-400 group-hover:block"
+            title="左移"
+          >
+            ◀
+          </button>
+          <button
+            onClick={() => onMove(p.id, 1)}
+            className="hidden text-neutral-500 hover:text-sky-400 group-hover:block"
+            title="右移"
+          >
+            ▶
+          </button>
           <button
             onClick={() => onDelete(p.id)}
             className="ml-1 hidden text-neutral-500 hover:text-red-400 group-hover:block"

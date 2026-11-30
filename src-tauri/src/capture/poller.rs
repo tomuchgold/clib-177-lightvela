@@ -20,6 +20,18 @@ async fn capture_enabled(pool: &SqlitePool) -> bool {
     row.map(|r| r.0 != "0").unwrap_or(true)
 }
 
+/// 读取轮询间隔毫秒数（settings 'capture_interval'，缺省 800，钳在 300..10000）
+async fn poll_interval_ms(pool: &SqlitePool) -> u64 {
+    let row: Option<(String,)> = sqlx::query_as("SELECT value FROM settings WHERE key = 'capture_interval'")
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten();
+    row.and_then(|r| r.0.parse::<u64>().ok())
+        .map(|ms| ms.clamp(300, 10_000))
+        .unwrap_or(800)
+}
+
 /// 轮询系统剪贴板。capture 不知道 pages/library 的存在，只写 clipboard_items。
 pub fn run(db: Db, notify_tx: Sender<String>) {
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -47,7 +59,8 @@ pub fn run(db: Db, notify_tx: Sender<String>) {
     });
 
     loop {
-        std::thread::sleep(POLL_INTERVAL);
+        let ms = rt.block_on(poll_interval_ms(&pool));
+        std::thread::sleep(Duration::from_millis(ms));
         if !rt.block_on(capture_enabled(&pool)) {
             continue; // 设置页里关掉了捕获
         }

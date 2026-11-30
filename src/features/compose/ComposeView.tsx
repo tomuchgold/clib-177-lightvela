@@ -22,6 +22,7 @@ import {
   insertDelimiter,
   insertTextBlock,
   listBlocks,
+  movePage,
   renamePage,
   reorderBlocks,
   updateBlockText,
@@ -99,6 +100,10 @@ export default function ComposeView({ pages, activePageId, onSelectPage, onNewPa
         onNew={onNewPage}
         onRename={async (id, title) => {
           await renamePage(id, title);
+          onPagesChanged();
+        }}
+        onMove={async (id, delta) => {
+          await movePage(id, delta);
           onPagesChanged();
         }}
         onDelete={async (id) => {

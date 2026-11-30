@@ -1,4 +1,5 @@
 pub mod html;
+pub mod md;
 pub mod pdf;
 pub mod slides;
 

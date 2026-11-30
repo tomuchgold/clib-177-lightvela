@@ -59,6 +59,22 @@ pub async fn export_page_html(
     Ok(out_path.display().to_string())
 }
 
+/// 导出 Markdown（文本保持源码、图片相对路径引用）
+#[tauri::command]
+pub async fn export_page_markdown(
+    db: State<'_, Db>,
+    page_id: String,
+    out_path: PathBuf,
+) -> AppResult<String> {
+    bridge::export::md::export_md(&db, &page_id, &out_path).await
+}
+
+/// 页面上移/下移
+#[tauri::command]
+pub async fn move_page(db: State<'_, Db>, id: String, delta: i64) -> AppResult<()> {
+    crate::db::repo::page_repo::move_page(&db.pool, &id, delta).await
+}
+
 #[tauri::command]
 pub async fn export_page_pdf(
     app: tauri::AppHandle,

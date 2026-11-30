@@ -121,6 +121,39 @@ pub async fn restore_page(pool: &SqlitePool, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// 页面上移/下移（delta=-1 上移，+1 下移），与相邻页交换 sort_order
+pub async fn move_page(pool: &SqlitePool, id: &str, delta: i64) -> Result<()> {
+    let pages: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT id, sort_order FROM pages WHERE deleted_at IS NULL ORDER BY sort_order",
+    )
+    .fetch_all(pool)
+    .await?;
+    let idx = match pages.iter().position(|(pid, _)| pid == id) {
+        Some(i) => i,
+        None => return Ok(()),
+    };
+    let target = idx as i64 + delta;
+    if target < 0 || target as usize >= pages.len() {
+        return Ok(());
+    }
+    let (other_id, _) = &pages[target as usize];
+    let my_order = pages[idx].1;
+    let other_order = pages[target as usize].1;
+    sqlx::query("UPDATE pages SET sort_order = ?, updated_at = ? WHERE id = ?")
+        .bind(other_order)
+        .bind(Db::now())
+        .bind(id)
+        .execute(pool)
+        .await?;
+    sqlx::query("UPDATE pages SET sort_order = ?, updated_at = ? WHERE id = ?")
+        .bind(my_order)
+        .bind(Db::now())
+        .bind(other_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 pub async fn touch_page(pool: &SqlitePool, page_id: &str) -> Result<()> {
     sqlx::query("UPDATE pages SET updated_at = ? WHERE id = ?")
         .bind(Db::now())

@@ -48,6 +48,22 @@ impl Db {
         sqlx::query("PRAGMA foreign_keys = ON").execute(&pool).await?;
         sqlx::migrate!("../migrations").run(&pool).await?;
 
+        // 备份第二位置：settings.backup_dir 设置了目录时，同时拷一份过去
+        if let Ok(Some((dir,))) = sqlx::query_as::<_, (String,)>(
+            "SELECT value FROM settings WHERE key = 'backup_dir'",
+        )
+        .fetch_optional(&pool)
+        .await
+        {
+            if !dir.trim().is_empty() && db_path.exists() {
+                let d = std::path::PathBuf::from(dir.trim());
+                if d.is_dir() {
+                    let today = chrono::Utc::now().format("%Y%m%d").to_string();
+                    let _ = std::fs::copy(&db_path, d.join(format!("clipcraft-{today}.db")));
+                }
+            }
+        }
+
         Ok(Self {
             pool,
             data_dir: data_dir.to_path_buf(),

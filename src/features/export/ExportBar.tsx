@@ -1,5 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
-import { copyPageToClipboard, exportPageHtml, exportPagePdf, exportPageSlides, previewPage } from "@/shared/api";
+import { copyPageToClipboard, exportPageHtml, exportPageMarkdown, exportPagePdf, exportPageSlides, previewPage } from "@/shared/api";
 
 interface Props {
   pageId: string | null;
@@ -38,6 +38,18 @@ export default function ExportBar({ pageId }: Props) {
     alert("已导出幻灯片 HTML 到应用数据目录 exports/（打印视图同目录）。用浏览器打开即可放映：←→ 翻页。");
   };
 
+  const doExportMd = async () => {
+    if (!pageId) return;
+    const path = await save({
+      title: "导出 Markdown",
+      defaultPath: "clipcraft.md",
+      filters: [{ name: "Markdown", extensions: ["md"] }],
+    });
+    if (!path) return;
+    await exportPageMarkdown(pageId, path);
+    alert("已导出 Markdown。注意：图片是相对路径引用，如需在其他机器显示，请把应用数据目录里的 images/ 一并拷贝到 md 文件旁边。");
+  };
+
   return (
     <div className="flex items-center gap-2">
       <button
@@ -55,6 +67,13 @@ export default function ExportBar({ pageId }: Props) {
         className="rounded border border-emerald-700 bg-emerald-700/30 px-3 py-1 text-xs text-emerald-300 hover:bg-emerald-700/50"
       >
         导出 HTML
+      </button>
+      <button
+        onClick={doExportMd}
+        className="rounded border border-teal-700 bg-teal-700/30 px-3 py-1 text-xs text-teal-300 hover:bg-teal-700/50"
+        title="导出 .md 文件（文本源码 + 图片相对路径）"
+      >
+        导出 MD
       </button>
       <button
         onClick={async () => {

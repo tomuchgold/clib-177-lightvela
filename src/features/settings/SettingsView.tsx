@@ -13,6 +13,8 @@ export default function SettingsView() {
   const [loaded, setLoaded] = useState(false);
   const [trash, setTrash] = useState<TrashData | null>(null);
   const [trashMsg, setTrashMsg] = useState<string | null>(null);
+  const [intervalMs, setIntervalMs] = useState(800);
+  const [backupDir, setBackupDir] = useState("");
 
   const loadTrash = () => listTrash().then(setTrash).catch(() => setTrash({ pages: [], library: [] }));
 
@@ -32,6 +34,10 @@ export default function SettingsView() {
       try {
         const cap = await getSetting("capture_enabled");
         setCaptureOn(cap !== "0");
+        const iv = await getSetting("capture_interval");
+        setIntervalMs(iv ? parseInt(iv, 10) : 800);
+        const bd = await getSetting("backup_dir");
+        setBackupDir(bd || "");
         try { setAutostart(await isEnabled()); } catch { /* 平台不支持则忽略 */ }
         setLoaded(true);
       } catch (e) {
@@ -54,6 +60,18 @@ export default function SettingsView() {
     } catch (e) {
       alert(`此平台暂不支持自启设置: ${e}`);
     }
+  };
+
+  const changeInterval = async (ms: number) => {
+    setIntervalMs(ms);
+    await setSetting("capture_interval", String(ms));
+  };
+
+  const saveBackupDir = async () => {
+    await setSetting("backup_dir", backupDir.trim());
+    alert(backupDir.trim()
+      ? "已保存。下次启动应用时会同时把数据库备份一份到该目录。"
+      : "已清空第二备份目录。");
   };
 
   return (
@@ -86,6 +104,42 @@ export default function SettingsView() {
             >
               {autostart ? "已开启" : "未开启"}
             </button>
+          </label>
+          <label className="flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
+            <div>
+              <p className="text-sm text-neutral-100">捕获轮询间隔</p>
+              <p className="text-[11px] text-neutral-500">越短捕获越及时、越省事；越长越省资源</p>
+            </div>
+            <select
+              value={intervalMs}
+              onChange={(e) => changeInterval(parseInt(e.target.value, 10))}
+              className="rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-200 outline-none"
+            >
+              <option value={300}>0.3 秒</option>
+              <option value={800}>0.8 秒（默认）</option>
+              <option value={1500}>1.5 秒</option>
+              <option value={3000}>3 秒</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
+            <div>
+              <p className="text-sm text-neutral-100">备份第二位置</p>
+              <p className="text-[11px] text-neutral-500">填一个目录（如 OneDrive 文件夹），每次启动会额外备份数据库到那里；留空关闭</p>
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={backupDir}
+                onChange={(e) => setBackupDir(e.target.value)}
+                placeholder="D:\\Sync\\ClipVelaBackup"
+                className="flex-1 rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-200 outline-none"
+              />
+              <button
+                onClick={saveBackupDir}
+                className="rounded bg-emerald-700 px-3 py-1 text-xs text-white hover:bg-emerald-600"
+              >
+                保存
+              </button>
+            </div>
           </label>
           <p className="px-1 text-[11px] text-neutral-600">
             数据全部本地存储于应用数据目录，不做任何网络上传。

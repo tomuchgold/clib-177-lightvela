@@ -39,6 +39,8 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         bridge_cmd::search_all,
         bridge_cmd::paste_clipboard_item,
         bridge_cmd::preview_page,
+        bridge_cmd::export_page_markdown,
+        bridge_cmd::move_page,
         settings_cmd::get_setting,
         settings_cmd::set_setting,
         settings_cmd::list_db_backups,

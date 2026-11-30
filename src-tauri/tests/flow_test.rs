@@ -79,6 +79,21 @@ async fn full_flow_snapshot_and_export() {
     assert!(slides_html.contains("Reveal.initialize"), "缺 reveal 初始化");
     assert!(slides_html.contains("<section"), "缺幻灯片 section");
 
+    // Markdown 导出：标题 + 文本内容 + 分隔线
+    let md_path = dir.join("page.md");
+    let written = clipcraft_lib::bridge::export::md::export_md(&db, &page.id, &md_path)
+        .await
+        .expect("md export");
+    assert_eq!(written, md_path.display().to_string());
+    let md = std::fs::read_to_string(&md_path).expect("read md");
+    assert!(md.starts_with("# "), "缺标题");
+    assert!(md.contains("---"), "缺分隔线");
+
+    // 页面上移/下移
+    clipcraft_lib::db::repo::page_repo::move_page(&db.pool, &page.id, -1)
+        .await
+        .expect("move_page");
+
     // 素材软删不影响页面
     clipcraft_lib::db::repo::library_repo::soft_delete(&db.pool, "whatever").await.ok();
     let blocks = compose::list_blocks(&db.pool, &page.id).await.expect("blocks");
