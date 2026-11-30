@@ -10,6 +10,53 @@ use super::{filter, ClipContent};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(800);
 
+/// Windows：查询剪贴板所有者进程名（用于"排除应用"过滤）
+#[cfg(windows)]
+pub fn clipboard_source_app() -> Option<String> {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::System::DataExchange::GetClipboardOwner;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+
+    unsafe {
+        let hwnd = GetClipboardOwner();
+        if hwnd.is_null() {
+            return None;
+        }
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == 0 {
+            return None;
+        }
+        let h: HANDLE = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let mut buf = [0u16; 512];
+        let mut len: u32 = 512;
+        let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len);
+        let _ = CloseHandle(h);
+        if ok == 0 || len == 0 {
+            return None;
+        }
+        let full = String::from_utf16_lossy(&buf[..len as usize]);
+        Some(
+            full.rsplit(['\\', '/'])
+                .next()
+                .unwrap_or(&full)
+                .to_lowercase(),
+        )
+    }
+}
+
+/// 非 Windows 暂无来源进程信息
+#[cfg(not(windows))]
+pub fn clipboard_source_app() -> Option<String> {
+    None
+}
+
 /// 读取 settings 表的捕获开关（每次轮询都查，开销 <0.1ms；值缺失=开启）
 async fn capture_enabled(pool: &SqlitePool) -> bool {
     let row: Option<(String,)> = sqlx::query_as("SELECT value FROM settings WHERE key = 'capture_enabled'")
@@ -75,7 +122,8 @@ pub fn run(db: Db, notify_tx: Sender<String>) {
             }
         };
 
-        let result = rt.block_on(handle_content(&pool, &data_dir, content, &last_hash));
+        let source = clipboard_source_app();
+        let result = rt.block_on(handle_content(&pool, &data_dir, content, &last_hash, &source));
         match result {
             Ok(Some((hash, kind))) => {
                 last_hash = Some(hash);
@@ -90,12 +138,43 @@ pub fn run(db: Db, notify_tx: Sender<String>) {
     }
 }
 
+/// 读取排除应用列表（settings 'excluded_apps'，逗号分隔，小写）
+async fn excluded_apps(pool: &SqlitePool) -> Vec<String> {
+    let row: Option<(String,)> = sqlx::query_as("SELECT value FROM settings WHERE key = 'excluded_apps'")
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten();
+    row.map(|r| {
+        r.0.split(',')
+            .map(|s| s.trim().to_lowercase())
+            .filter(|s| !s.is_empty())
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+/// 来源应用命中排除列表则丢弃
+fn is_excluded(source: &Option<String>, excluded: &[String]) -> bool {
+    match source {
+        Some(name) => excluded
+            .iter()
+            .any(|x| name == x || name.ends_with(x.as_str())),
+        None => false,
+    }
+}
+
 async fn handle_content(
     pool: &SqlitePool,
     data_dir: &PathBuf,
     content: ClipContent,
     last_hash: &Option<String>,
+    source: &Option<String>,
 ) -> Result<Option<(String, String)>, crate::db::error::AppError> {
+    let excluded = excluded_apps(pool).await;
+    if is_excluded(source, &excluded) {
+        return Ok(None);
+    }
     match content {
         ClipContent::Text(text) => {
             if !filter::accept_text(&text) {

@@ -3,6 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef, useState } from "react";
 import type { Block } from "@/shared/types";
 import { resolveAssetPath, updateBlockTransform } from "@/shared/api";
+import ImageEditor from "./ImageEditor";
 import { renderMarkdownLite } from "@/shared/md";
 import { convertFileSrc } from "@tauri-apps/api/core";
 
@@ -85,6 +86,7 @@ export default function BlockRow({ block, onTextSave, onDelete, selected, onTogg
   const [rotation, setRotation] = useState(block.rotation ?? 0);
   const [zoom, setZoom] = useState(block.scale ?? 1);
   const [showTools, setShowTools] = useState(false);
+  const [showEditor, setShowEditor] = useState(false);
 
   useEffect(() => {
     if (!block.imagePath) return;
@@ -243,6 +245,13 @@ export default function BlockRow({ block, onTextSave, onDelete, selected, onTogg
             －
           </button>
           <span className="text-[10px] leading-5 text-neutral-600">{rotation}° ×{zoom}</span>
+          <button
+            onClick={() => setShowEditor(true)}
+            className="rounded bg-sky-800 px-1.5 py-0.5 text-[10px] text-sky-200 hover:bg-sky-700"
+            title="裁剪 / 画笔标注"
+          >
+            ✂️ 编辑图片
+          </button>
         </div>
       )}
 
@@ -310,6 +319,10 @@ export default function BlockRow({ block, onTextSave, onDelete, selected, onTogg
               style={{ transform: `rotate(${rotation}deg) scale(${zoom})`, maxHeight: `${320 * zoom}px` }}
             />
           </div>
+        )}
+
+        {showEditor && (
+          <ImageEditor block={block} onClose={() => setShowEditor(false)} onSaved={() => onTextSave(block.id, block.content ?? "")} />
         )}
 
         {block.kind === "delimiter" && <hr className="border-dashed border-neutral-600" />}

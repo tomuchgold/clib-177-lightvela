@@ -72,6 +72,64 @@ pub async fn update_block_transform(
     compose::update_block_transform(&db.pool, &block_id, rotation, scale).await
 }
 
+/// 读取块图片的 base64 data URL（供前端 canvas 编辑器加载，避免 asset 协议污染画布）
+#[tauri::command]
+pub async fn read_block_image_base64(db: State<'_, Db>, block_id: String) -> AppResult<String> {
+    use base64::Engine;
+    let b = match crate::db::repo::page_repo::get_block(&db.pool, &block_id).await {
+        Ok(b) => b,
+        Err(_) => return Err(crate::db::error::AppError::NotFound(block_id)),
+    };
+    let rel = b.image_path.ok_or_else(|| crate::db::error::AppError::NotFound("no image".into()))?;
+    let path = db.data_dir.join(&rel);
+    let bytes = std::fs::read(&path)?;
+    Ok(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&bytes)
+    ))
+}
+
+/// 保存块图片的编辑结果（裁剪/标注后的整图，base64 data URL）
+#[tauri::command]
+pub async fn save_block_image_edit(
+    db: State<'_, Db>,
+    window: tauri::Window,
+    block_id: String,
+    data_url: String,
+) -> AppResult<Block> {
+    use base64::Engine;
+    use tauri::Emitter;
+    let b = crate::db::repo::page_repo::get_block(&db.pool, &block_id).await?;
+    let b64 = data_url
+        .strip_prefix("data:image/png;base64,")
+        .ok_or_else(|| crate::db::error::AppError::Invalid("不是 PNG data URL".into()))?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(b64)
+        .map_err(|e| crate::db::error::AppError::Invalid(format!("base64 解码失败: {e}")))?;
+    let img = image::load_from_memory(&bytes)?;
+    let (w, h) = (img.width() as i64, img.height() as i64);
+
+    // 时间戳命名避免 webview 缓存旧图
+    let dir = db.data_dir.join("images").join("blocks");
+    std::fs::create_dir_all(&dir)?;
+    let ts = chrono::Utc::now().timestamp_millis();
+    let rel = format!("images/blocks/{block_id}-edit-{ts}.png");
+    std::fs::write(db.data_dir.join(&rel), &bytes)?;
+
+    sqlx::query(
+        "UPDATE blocks SET image_path = ?, image_width = ?, image_height = ?, updated_at = ? WHERE id = ?",
+    )
+    .bind(&rel)
+    .bind(w)
+    .bind(h)
+    .bind(crate::db::Db::now())
+    .bind(&block_id)
+    .execute(&db.pool)
+    .await?;
+    let _ = window.emit("blocks-changed", &b.page_id);
+    crate::db::repo::page_repo::get_block(&db.pool, &block_id).await
+}
+
 #[tauri::command]
 pub async fn reorder_blocks(
     db: State<'_, Db>,

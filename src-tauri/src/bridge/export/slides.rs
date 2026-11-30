@@ -16,7 +16,6 @@ use super::{build_page_doc, DocItem, Exporter};
 pub struct SlidesExporter;
 
 static REVEAL_JS: &str = include_str!("../../../assets/reveal.js");
-static REVEAL_MD_JS: &str = include_str!("../../../assets/reveal-markdown.js");
 static REVEAL_THEME: &str = include_str!("../../../assets/reveal-theme.css");
 
 #[async_trait]
@@ -31,8 +30,9 @@ impl Exporter for SlidesExporter {
         for item in &doc.items {
             match item {
                 DocItem::Text(t) => {
+                    // reveal 5.x 直接渲染 HTML section；不再走 data-markdown 插件（4.x 机制，5.x 下不渲染）
                     let html = render_markdown_lite(t);
-                    sections.push_str(&format!("<section data-markdown>\n<script type=\"text/template\">\n{html}\n</script>\n</section>\n"));
+                    sections.push_str(&format!("<section>\n{html}\n</section>\n"));
                 }
                 DocItem::Image { abs_path, .. } => {
                     let bytes = std::fs::read(abs_path)?;
@@ -51,7 +51,6 @@ impl Exporter for SlidesExporter {
             .replace("{{TITLE}}", &title)
             .replace("{{THEME_CSS}}", REVEAL_THEME)
             .replace("{{REVEAL_JS}}", REVEAL_JS)
-            .replace("{{REVEAL_MD_JS}}", REVEAL_MD_JS)
             .replace("{{SECTIONS}}", &sections);
         if let Some(parent) = out_path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -82,9 +81,8 @@ const TEMPLATE: &str = r#"<!DOCTYPE html>
 </div>
 </div>
 <script>{{REVEAL_JS}}</script>
-<script>{{REVEAL_MD_JS}}</script>
 <script>
-  Reveal.initialize({ hash: true, markdown: { smartypants: false }, transition: 'slide' });
+  Reveal.initialize({ hash: true, transition: 'slide' });
 </script>
 </body>
 </html>

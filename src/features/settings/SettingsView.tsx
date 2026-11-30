@@ -15,6 +15,7 @@ export default function SettingsView() {
   const [trashMsg, setTrashMsg] = useState<string | null>(null);
   const [intervalMs, setIntervalMs] = useState(800);
   const [backupDir, setBackupDir] = useState("");
+  const [excludedApps, setExcludedApps] = useState("");
 
   const loadTrash = () => listTrash().then(setTrash).catch(() => setTrash({ pages: [], library: [] }));
 
@@ -38,6 +39,8 @@ export default function SettingsView() {
         setIntervalMs(iv ? parseInt(iv, 10) : 800);
         const bd = await getSetting("backup_dir");
         setBackupDir(bd || "");
+        const ex = await getSetting("excluded_apps");
+        setExcludedApps(ex || "");
         const th = await getSetting("theme");
         if (th === "eye") setTheme("eye");
         try { setAutostart(await isEnabled()); } catch { /* 平台不支持则忽略 */ }
@@ -82,6 +85,11 @@ export default function SettingsView() {
     alert(backupDir.trim()
       ? "已保存。下次启动应用时会同时把数据库备份一份到该目录。"
       : "已清空第二备份目录。");
+  };
+
+  const saveExcluded = async () => {
+    await setSetting("excluded_apps", excludedApps.trim());
+    alert("已保存。这些应用复制的剪贴板内容将不被捕获（立即生效）。");
   };
 
   return (
@@ -159,6 +167,26 @@ export default function SettingsView() {
               />
               <button
                 onClick={saveBackupDir}
+                className="rounded bg-emerald-700 px-3 py-1 text-xs text-white hover:bg-emerald-600"
+              >
+                保存
+              </button>
+            </div>
+          </label>
+          <label className="flex flex-col gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
+            <div>
+              <p className="text-sm text-neutral-100">排除应用（仅 Windows）</p>
+              <p className="text-[11px] text-neutral-500">这些程序复制的内容不入库，如密码管理器。填进程名，逗号分隔，如 keepass.exe,bitwarden.exe</p>
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={excludedApps}
+                onChange={(e) => setExcludedApps(e.target.value)}
+                placeholder="keepass.exe,bitwarden.exe"
+                className="flex-1 rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-200 outline-none"
+              />
+              <button
+                onClick={saveExcluded}
                 className="rounded bg-emerald-700 px-3 py-1 text-xs text-white hover:bg-emerald-600"
               >
                 保存

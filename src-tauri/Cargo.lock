@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "clipcraft"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "arboard",
  "async-trait",
@@ -652,6 +652,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "uuid",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

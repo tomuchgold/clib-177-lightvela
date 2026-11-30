@@ -22,10 +22,14 @@ pub async fn open_print_view(
     if let Some(w) = app.get_webview_window(&label) {
         let _ = w.close();
     }
-    let url = format!("{}?autoprint=1", out.to_string_lossy());
-    let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(
-        url.parse().map_err(|e| crate::db::error::AppError::Invalid(format!("bad url: {e}")))?,
-    ))
+    // 关键修复：必须用 file:// URL。之前直接把 Windows 路径（C:\Users\...）当 URL 传，
+    // url.parse() 失败或得到垃圾地址 → 打印窗口白屏/报错。
+    let mut url = tauri::Url::from_file_path(&out)
+        .map_err(|_| crate::db::error::AppError::Invalid(format!("非法文件路径: {}", out.display())))?;
+    if auto_print {
+        url.set_query(Some("autoprint=1"));
+    }
+    let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
     .title("打印 / 另存为 PDF")
     .inner_size(860.0, 900.0)
     .build()

@@ -97,6 +97,10 @@ export const mergeBlocks = (blockIds: string[]) =>
   invoke<Block[]>("merge_blocks", { blockIds });
 export const moveBlockToPage = (blockId: string, targetPageId: string) =>
   invoke<void>("move_block_to_page", { blockId, targetPageId });
+export const readBlockImageBase64 = (blockId: string) =>
+  invoke<string>("read_block_image_base64", { blockId });
+export const saveBlockImageEdit = (blockId: string, dataUrl: string) =>
+  invoke<Block>("save_block_image_edit", { blockId, dataUrl });
 
 
 // settings
