@@ -62,7 +62,7 @@ async fn make_block(
         }
         "image" => {
             let src_rel = image_rel.ok_or(crate::db::error::AppError::Invalid("素材缺少图片".into()))?;
-            let src = db.data_dir.join(&src_rel);
+            let src = db.data_dir.join(src_rel);
             let dst_rel = format!("blocks_assets/{}.png", Db::new_id());
             let dst = db.data_dir.join(&dst_rel);
             std::fs::copy(&src, &dst)?;

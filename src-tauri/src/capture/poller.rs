@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
@@ -7,8 +7,6 @@ use sqlx::sqlite::SqlitePool;
 use crate::db::{repo, Db};
 
 use super::{filter, ClipContent};
-
-const POLL_INTERVAL: Duration = Duration::from_millis(800);
 
 /// Windows：查询剪贴板所有者进程名（用于"排除应用"过滤）
 #[cfg(windows)]
@@ -166,7 +164,7 @@ fn is_excluded(source: &Option<String>, excluded: &[String]) -> bool {
 
 async fn handle_content(
     pool: &SqlitePool,
-    data_dir: &PathBuf,
+    data_dir: &Path,
     content: ClipContent,
     last_hash: &Option<String>,
     source: &Option<String>,

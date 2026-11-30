@@ -34,7 +34,7 @@ pub async fn insert(pool: &SqlitePool, item: &LibraryItem) -> Result<()> {
     .bind(&item.image_path)
     .bind(&item.preview)
     .bind(item.pinned)
-    .bind(&item.pinned_order)
+    .bind(item.pinned_order)
     .bind(&item.tags)
     .bind(&item.created_at)
     .bind(&item.updated_at)

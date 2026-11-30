@@ -155,7 +155,7 @@ pub async fn merge_blocks(
         }
     }
     picked.retain(|b| b.kind == "text");
-    picked.sort_by(|a, b| a.sort_order.cmp(&b.sort_order));
+    picked.sort_by_key(|a| a.sort_order);
     if picked.len() < 2 {
         return Ok(Vec::new());
     }

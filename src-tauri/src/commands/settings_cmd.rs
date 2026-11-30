@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 
 use tauri::State;
 
@@ -27,7 +26,7 @@ pub async fn list_db_backups(db: State<'_, Db>) -> AppResult<Vec<BackupInfo>> {
             })
         })
         .collect();
-    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out.sort_by_key(|b| std::cmp::Reverse(b.modified));
     Ok(out)
 }
 
@@ -47,7 +46,7 @@ pub async fn restore_db_backup(db: State<'_, Db>, filename: String) -> AppResult
     let safety = db
         .data_dir
         .join("backups")
-        .join(format!("clipcraft-pre-restore.db"));
+        .join("clipcraft-pre-restore.db");
     if db_path.exists() {
         std::fs::copy(&db_path, &safety)
             .map_err(|e| AppError::Invalid(format!("备份当前库失败: {e}")))?;

@@ -20,7 +20,7 @@ pub async fn create_page(pool: &SqlitePool, title: &str) -> AppResult<repo::page
 }
 
 pub async fn list_pages(pool: &SqlitePool) -> AppResult<Vec<repo::page_repo::Page>> {
-    Ok(repo::page_repo::list_pages(pool).await?)
+    repo::page_repo::list_pages(pool).await
 }
 
 pub async fn rename_page(pool: &SqlitePool, id: &str, title: &str) -> AppResult<()> {
@@ -37,7 +37,7 @@ pub async fn list_blocks(
 ) -> AppResult<Vec<repo::page_repo::Block>> {
     // 校验页面存在
     repo::page_repo::get_page(pool, page_id).await?;
-    Ok(repo::page_repo::list_blocks(pool, page_id).await?)
+    repo::page_repo::list_blocks(pool, page_id).await
 }
 
 /// 插入分隔线块（compose 内部创建，无需快照）
@@ -126,6 +126,6 @@ pub async fn update_block_transform(
 }
 
 pub fn validate_kind(kind: &str) -> AppResult<BlockKind> {
-    BlockKind::from_str(kind)
+    BlockKind::parse_kind(kind)
         .ok_or_else(|| AppError::Invalid(format!("未知块类型: {kind}")))
 }

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 use crate::db::Db;
 use crate::db::error::AppResult;

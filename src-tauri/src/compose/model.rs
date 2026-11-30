@@ -17,7 +17,7 @@ impl BlockKind {
         }
     }
 
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn parse_kind(s: &str) -> Option<Self> {
         match s {
             "text" => Some(BlockKind::Text),
             "image" => Some(BlockKind::Image),

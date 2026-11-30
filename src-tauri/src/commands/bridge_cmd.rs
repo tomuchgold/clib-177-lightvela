@@ -4,7 +4,6 @@ use arboard::Clipboard;
 use tauri::{State, Emitter, Window};
 
 use crate::bridge;
-use crate::bridge::export::Exporter;
 use crate::db::{repo, Db};
 use crate::db::error::{AppError, AppResult};
 use crate::db::repo::page_repo::Block;
@@ -119,7 +118,7 @@ pub async fn export_page_slides(
 /// 全局搜索：同时搜页面块 + 素材库（LIKE，大小写不敏感）
 #[tauri::command]
 pub async fn search_all(db: State<'_, Db>, query: String) -> AppResult<serde_json::Value> {
-    let q = format!("%{}%", query.replace('%', "").replace('_', ""));
+    let q = format!("%{}%", query.replace(['%', '_'], ""));
     let pages: Vec<(String, String, String, String)> = sqlx::query_as(
         "SELECT b.id, b.page_id, p.title, COALESCE(b.content, '')
          FROM blocks b JOIN pages p ON p.id = b.page_id
@@ -155,7 +154,7 @@ pub async fn paste_clipboard_item(
     item_id: String,
 ) -> AppResult<String> {
     use arboard::ImageData;
-    use enigo::{Direction, Enigo, Keyboard, Settings};
+    use enigo::{Enigo, Keyboard, Settings};
     use tauri::Manager;
     let item = repo::clipboard_item_repo::get(&db.pool, &item_id).await?;
     // 先隐藏本应用窗口，让上一个应用重新获得焦点

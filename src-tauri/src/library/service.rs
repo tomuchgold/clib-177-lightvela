@@ -5,7 +5,7 @@ use crate::db::error::{AppError, AppResult};
 
 /// library：素材库 CRUD、搜索、置顶。不负责排版，不认识 Block。
 pub async fn list(pool: &SqlitePool, query: &str) -> AppResult<Vec<repo::library_repo::LibraryItem>> {
-    Ok(repo::library_repo::list(pool, query).await?)
+    repo::library_repo::list(pool, query).await
 }
 
 /// 把一条捕获流水收藏进素材库
@@ -34,7 +34,7 @@ pub async fn save_from_clipboard_item(
 }
 
 pub async fn toggle_pin(pool: &SqlitePool, id: &str) -> AppResult<bool> {
-    Ok(repo::library_repo::toggle_pin(pool, id).await?)
+    repo::library_repo::toggle_pin(pool, id).await
 }
 
 pub async fn rename(pool: &SqlitePool, id: &str, title: &str) -> AppResult<()> {

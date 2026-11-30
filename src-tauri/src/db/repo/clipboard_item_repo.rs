@@ -29,7 +29,7 @@ pub async fn insert(pool: &SqlitePool, item: &ClipboardItem) -> Result<()> {
     .bind(&item.image_path)
     .bind(&item.image_hash)
     .bind(&item.source_app)
-    .bind(&item.char_count)
+    .bind(item.char_count)
     .bind(&item.content_hash)
     .bind(&item.created_at)
     .execute(pool)
