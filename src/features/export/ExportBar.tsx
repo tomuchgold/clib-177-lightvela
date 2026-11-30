@@ -34,8 +34,14 @@ export default function ExportBar({ pageId }: Props) {
 
   const doExportSlides = async () => {
     if (!pageId) return;
-    await exportPageSlides(pageId, `${pageId}-slides.html`);
-    alert("已导出幻灯片 HTML 到应用数据目录 exports/（打印视图同目录）。用浏览器打开即可放映：←→ 翻页。");
+    const path = await save({
+      title: "导出幻灯片 HTML",
+      defaultPath: "clipvela-slides.html",
+      filters: [{ name: "HTML", extensions: ["html"] }],
+    });
+    if (!path) return;
+    await exportPageSlides(pageId, path);
+    alert(`幻灯片已保存到：\n${path}\n\n用浏览器打开即可放映（←→ 翻页，F11 全屏）。`);
   };
 
   const doExportMd = async () => {

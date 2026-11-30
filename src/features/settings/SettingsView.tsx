@@ -102,7 +102,7 @@ export default function SettingsView() {
           <label className="flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
             <div>
               <p className="text-sm text-neutral-100">剪贴板捕获</p>
-              <p className="text-[11px] text-neutral-500">关闭后不再监听系统剪贴板（写敏感内容时用）</p>
+              <p className="text-[11px] text-neutral-500">开着=任何程序里复制的内容自动进入左侧捕获列表；暂停=复制的东西完全不记录（录密码前可临时关）</p>
             </div>
             <button
               onClick={toggleCapture}
@@ -114,7 +114,7 @@ export default function SettingsView() {
           <label className="flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
             <div>
               <p className="text-sm text-neutral-100">开机自启</p>
-              <p className="text-[11px] text-neutral-500">登录系统后自动在托盘运行</p>
+              <p className="text-[11px] text-neutral-500">开机后 ClipVela 在右下角托盘静默启动（不弹主窗口），随时点托盘图标打开；关掉则每次手动打开</p>
             </div>
             <button
               onClick={toggleAutostart}
@@ -126,7 +126,7 @@ export default function SettingsView() {
           <label className="flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
             <div>
               <p className="text-sm text-neutral-100">主题</p>
-              <p className="text-[11px] text-neutral-500">护眼 = 豆沙绿暖色，长时间写作更舒适</p>
+              <p className="text-[11px] text-neutral-500">护眼=豆沙绿暖色背景，长时间看屏幕更舒服；选完立即生效，重启后保持所选</p>
             </div>
             <select
               value={theme}
@@ -140,7 +140,7 @@ export default function SettingsView() {
           <label className="flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
             <div>
               <p className="text-sm text-neutral-100">捕获轮询间隔</p>
-              <p className="text-[11px] text-neutral-500">越短捕获越及时、越省事；越长越省资源</p>
+              <p className="text-[11px] text-neutral-500">复制东西后多快出现在捕获列表：0.3 秒最灵敏；电脑卡顿或想省电就选长一点的</p>
             </div>
             <select
               value={intervalMs}
@@ -156,7 +156,7 @@ export default function SettingsView() {
           <label className="flex flex-col gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
             <div>
               <p className="text-sm text-neutral-100">备份第二位置</p>
-              <p className="text-[11px] text-neutral-500">填一个目录（如 OneDrive 文件夹），每次启动会额外备份数据库到那里；留空关闭</p>
+              <p className="text-[11px] text-neutral-500">把数据库每天备份到这个文件夹（目录必须已存在）。填同步盘（OneDrive/坚果云）目录=自动云容灾；留空=不用。每次启动 ClipVela 时执行</p>
             </div>
             <div className="flex gap-2">
               <input
@@ -176,7 +176,7 @@ export default function SettingsView() {
           <label className="flex flex-col gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
             <div>
               <p className="text-sm text-neutral-100">排除应用（仅 Windows）</p>
-              <p className="text-[11px] text-neutral-500">这些程序复制的内容不入库，如密码管理器。填进程名，逗号分隔，如 keepass.exe,bitwarden.exe</p>
+              <p className="text-[11px] text-neutral-500">在这些应用里按 Ctrl+C 复制的内容不会被捕获入库（防密码泄露）。填 Windows 进程名（.exe 结尾），多个用逗号隔开。保存立即生效</p>
             </div>
             <div className="flex gap-2">
               <input
@@ -212,7 +212,7 @@ export default function SettingsView() {
         </div>
         {trashMsg && <p className="mt-2 text-[11px] text-amber-300">{trashMsg}</p>}
         {trash === null ? (
-          <p className="mt-2 text-[11px] text-neutral-600">点「刷新」查看已删除的页面与素材</p>
+          <p className="mt-2 text-[11px] text-neutral-600">删除的页面和素材会进回收站，不会立刻消失。点「刷新」查看列表</p>
         ) : trash.pages.length === 0 && trash.library.length === 0 ? (
           <p className="mt-2 text-[11px] text-neutral-600">回收站是空的</p>
         ) : (

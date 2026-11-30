@@ -15,9 +15,10 @@ interface Props {
 export default function ImageEditor({ block, onClose, onSaved }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<"annotate" | "crop">("annotate");
+  const [mode, setMode] = useState<"annotate" | "text" | "crop">("annotate");
   const [color, setColor] = useState("#ff3b30");
   const [width, setWidth] = useState(4);
+  const [fontSize, setFontSize] = useState(36);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(true);
   const undoStack = useRef<ImageData[]>([]);
@@ -83,6 +84,16 @@ export default function ImageEditor({ block, onClose, onSaved }: Props) {
       pushUndo();
       drawing.current = true;
       lastPt.current = pt;
+    } else if (mode === "text") {
+      // 点击落点 → 键盘输入文字 → 画到图上（撤销栈支持）
+      const text = prompt("输入要添加的文字（空=取消）：");
+      if (!text) return;
+      pushUndo();
+      const ctx = canvasRef.current!.getContext("2d")!;
+      ctx.fillStyle = color;
+      ctx.font = `${fontSize}px "Microsoft YaHei", sans-serif`;
+      ctx.textBaseline = "top";
+      ctx.fillText(text, pt.x, pt.y);
     } else {
       cropStart.current = pt;
       setCropRect(null);
@@ -153,10 +164,11 @@ export default function ImageEditor({ block, onClose, onSaved }: Props) {
           <span className="text-sm font-bold text-neutral-100">编辑图片</span>
           <select
             value={mode}
-            onChange={(e) => setMode(e.target.value as "annotate" | "crop")}
+            onChange={(e) => setMode(e.target.value as "annotate" | "text" | "crop")}
             className="rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-200 outline-none"
           >
             <option value="annotate">✏️ 画笔标注</option>
+            <option value="text">🅰 添加文字</option>
             <option value="crop">✂️ 裁剪</option>
           </select>
           {mode === "annotate" && (
@@ -178,6 +190,30 @@ export default function ImageEditor({ block, onClose, onSaved }: Props) {
                 <option value={2}>细</option>
                 <option value={4}>中</option>
                 <option value={8}>粗</option>
+              </select>
+              <button onClick={undo} className="rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-700">↩ 撤销</button>
+            </>
+          )}
+          {mode === "text" && (
+            <>
+              {["#ff3b30", "#ffcc00", "#34c759", "#00c7be", "#ffffff", "#000000"].map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setColor(c)}
+                  style={{ background: c }}
+                  className={`h-6 w-6 rounded-full border-2 ${color === c ? "border-sky-400" : "border-neutral-600"}`}
+                  title={c}
+                />
+              ))}
+              <select
+                value={fontSize}
+                onChange={(e) => setFontSize(parseInt(e.target.value, 10))}
+                className="rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-200 outline-none"
+              >
+                <option value={24}>小字</option>
+                <option value={36}>中字</option>
+                <option value={60}>大字</option>
+                <option value={96}>特大</option>
               </select>
               <button onClick={undo} className="rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-700">↩ 撤销</button>
             </>
@@ -222,7 +258,11 @@ export default function ImageEditor({ block, onClose, onSaved }: Props) {
           )}
         </div>
         <p className="mt-2 text-[10px] text-neutral-500">
-          {mode === "crop" ? "在图上拖出矩形，点「应用裁剪」。" : "按住鼠标画线。保存后原图被替换（旧文件保留在数据目录）。"}
+          {mode === "crop"
+            ? "在图上拖出矩形，点「应用裁剪」。"
+            : mode === "text"
+              ? "在图上点击落点 → 弹出输入框，用键盘输入文字后确认即画上图；可撤销。"
+              : "按住鼠标画线。保存后原图被替换（旧文件保留在数据目录）。"}
         </p>
       </div>
     </div>
